@@ -94,6 +94,7 @@ end
 local function regola_luci(x) for _, n in ipairs(SOF.MANOPOLE) do muovi(dc["B1B_OVH_" .. n], x) end end      -- tasto L: tutte le manopole insieme
 local function esegui(n, v) dispatch_action(nil, n, v) end
 
+local ala_mossa = 0      -- ultimo movimento delle leve della freccia
 local azioni = {
 	[dc.B1B_LDG_GR_HANDLE] = function(v) esegui(v > 0.5 and dcs.carrello_su or dcs.carrello_giu) end,
 	[dc.B1B_LEVA_FLAP_SLAT] = function(v, prima)
@@ -102,8 +103,8 @@ local azioni = {
 	end,
 	[dc.B1B_TO_LDG_02_PARKING_BRAKE] = function(v) if v > 0.5 then ordina("PARCHEGGIO", fm("PARK") > 0.5 and 0 or 1) end end,
 	[dc.B1B_TO_LDG_05_NWS] = function(v) ordina("STERZO_TAXI", v < 0.5 and 1 or 0) end,
-	[dc.B1B_FRECCIA_ALARE_SX] = function(v) ordina("FRECCIA", 15 + 52.5 * v) end,
-	[dc.B1B_FRECCIA_ALARE_DX] = function(v) ordina("FRECCIA", 15 + 52.5 * v) end,
+	[dc.B1B_FRECCIA_ALARE_SX] = function(v) ala_mossa = get_absolute_model_time(); ordina("FRECCIA", 15 + 52.5 * v) end,
+	[dc.B1B_FRECCIA_ALARE_DX] = function(v) ala_mossa = get_absolute_model_time(); ordina("FRECCIA", 15 + 52.5 * v) end,
 	[dc.B1B_FIRE_WARN_EXTGH_10_PUSH_TO_TEST] = function(v) prova_incendio = v > 0.5 end,
 }
 local tocchi_statuetta = 0
@@ -235,7 +236,9 @@ SOF = dofile(AVIO_CARTELLA .. "soffitto.lua"); sof = SOF.nuovo(voh, { custodia =
 for _, c in ipairs(avio.tasti) do dev:listen_command(c) end
 do local G, D_ = 180 / math.pi, function() return avio.S.decl or 0 end; local function tondo(k, ora) return function() avio.afcs[k] = math.floor(((avio.afcs[k] or ora()) - D_()) * G + .5) / G + D_() end end; TASTI_CAB = dofile(AVIO_CARTELLA .. "tasti.lua").collega({ clic = clic_da_tasto, valore = function(c) return tonumber(stato[c]) or 0 end, posto = function() return AVIO_LEGAMI.posto() or 0 end, aerofreno = function(x) esegui(10109, x) end,
 	leggi = { baro = function() return math.floor((avio.mfd.baro or avio.mfd.qnh or 29.92) * 100 + .5) end, prua = function() return ((avio.afcs.prua or avio.S.hdg) - D_()) * G end, rotta = function() return ((avio.afcs.crs or avio.S.trk) - D_()) * G end, canale = function() return avio.rad.ch end },
-	tondo = { prua = tondo("prua", function() return avio.S.hdg end), rotta = tondo("crs", function() return avio.S.trk end) } }, dofile(AVIO_CARTELLA .. "tasti_dati.lua")); avio.tasti_cabina = TASTI_CAB end
+	tondo = { prua = tondo("prua", function() return avio.S.hdg end), rotta = tondo("crs", function() return avio.S.trk end) } }, dofile(AVIO_CARTELLA .. "tasti_dati.lua")); avio.tasti_cabina = TASTI_CAB
+	-- DCS consegna da solo alla cabina i comandi 3000-3999 (iCommandCockpitDeviceCommandsStart/End in Input.dll): i nostri, piu' alti, arrivano da tastiera e joystick solo se li si ascolta uno per uno
+	for _, c in ipairs(TASTI_CAB.numeri()) do dev:listen_command(c) end end
 do      -- lavagne sui finestrini e sui notepad: avio/lavagna.lua. Il mouse lo legge la nostra DLL (fm/mouse.h); senza, restano chiuse e il registro lo dice
 	local bene, leggi_mouse = pcall(function() package.cpath = package.cpath .. ";" .. LockOn_Options.script_path .. "../../bin/?.dll"; return require "B1B_IBS_FM" end); if not bene or type(leggi_mouse) ~= "function" then print_message_to_user_log("lavagne: mouse non leggibile: " .. tostring(leggi_mouse)); leggi_mouse = function() end end
 	-- sopra la lavagna gli altri comandi della cabina non devono sentire il mouse; chi nel frattempo ne nasconde o mostra uno (tablet.lua) viene ascoltato dopo
@@ -456,7 +459,8 @@ function update()
 	cifre("CG_GW_GROSS_WT", 4, fm "MASSA" * LB / 100)
 	-- Le leve della freccia seguono il comando, anche da tastiera
 	local fc = fm "FRECCIA_CMD"
-	if fc >= 15 and fc ~= ala_prima then ala_prima = fc; for _, l in ipairs { "SX", "DX" } do muovi(dc["B1B_FRECCIA_ALARE_" .. l], (fc - 15) / 52.5) end end
+	local p_ = (fc - 15) / 52.5; if fc >= 15 and (fc ~= ala_prima or get_absolute_model_time() - ala_mossa > .5 and (math.abs((stato[dc.B1B_FRECCIA_ALARE_SX] or p_) - p_) > .004 or math.abs((stato[dc.B1B_FRECCIA_ALARE_DX] or p_) - p_) > .004)) then ala_prima = fc;      -- un blocco (flap fuori, carrello giu') ferma la leva dove puo' stare
+	 for _, l in ipairs { "SX", "DX" } do muovi(dc["B1B_FRECCIA_ALARE_" .. l], (fc - 15) / 52.5) end end
 	-- Carrello: spie verdi solo a corsa finita
 	local muso, dx, sx = est(0), est(3), est(5)
 	metti("LDG_GR_LUCE_N", luce_carrello(muso))

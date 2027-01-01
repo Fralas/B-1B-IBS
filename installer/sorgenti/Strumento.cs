@@ -33,7 +33,7 @@ static class Strumento
     [STAThread]
     static int Main(string[] a)
     {
-        A = a; Console.OutputEncoding = Encoding.UTF8; Comune.SuConsole = true; System.Diagnostics.Process.GetCurrentProcess().PriorityClass = System.Diagnostics.ProcessPriorityClass.BelowNormal; if (Op("app") != null) Comune.CartellaApp = Op("app"); if (Op("dcs") != null) Carte.ProgrammaDcs = Op("dcs"); Installatore.ProvaSenzaDcs = true;
+        A = a; Console.OutputEncoding = Encoding.UTF8; Comune.SuConsole = true; System.Diagnostics.Process.GetCurrentProcess().PriorityClass = System.Diagnostics.ProcessPriorityClass.BelowNormal; if (Op("app") != null) Comune.CartellaApp = Op("app"); if (Op("dcs") != null) Carte.ProgrammaDcs = Op("dcs"); Carte.SoloRegistro = C("solo-registro"); Installatore.ProvaSenzaDcs = true;
         try
         {
             switch (a[0])
@@ -48,6 +48,7 @@ static class Strumento
                 case "maggiore": foreach (var q in new[] { "0.10>0.9", "0.3>0.2", "1.0>0.9.9", "0.2.1>0.2", "1.0>1.0-beta", "1.0-rc2>1.0-rc1" }) { var w = q.Split('>'); Ok(Scarico.Maggiore(w[0], w[1]) && !Scarico.Maggiore(w[1], w[0]) && !Scarico.Maggiore(w[0], w[0]), q); } return guai;
                 case "indice": using (var s = System.Reflection.Assembly.LoadFile(Path.GetFullPath(a[1])).GetManifestResourceStream("indice.gz")) using (var f = File.Create(a[2])) s.CopyTo(f); return 0;
                 case "differenza": { var n = Ind(a[2]); var p = Ind(a[1]).File.ToDictionary(f => f.Nome, f => f.Sha); string h; var d = n.File.Where(f => !(p.TryGetValue(f.Nome, out h) && h == f.Sha)).ToList(); List<Tratto> t; Console.WriteLine("ESITO file={0} scaricare={1} richieste={2}", d.Count, d.Count == 0 ? 0 : n.Ridotto(d, out t).Lunghe[0], d.Count == 0 ? 0 : N(n, d)); foreach (var f in d.OrderByDescending(f => f.Lung).Take(8)) Console.WriteLine("  " + f.Nome + " " + Comune.Taglia(f.Lung)); return 0; }
+                case "terreni": Carte.Partite = a[1]; Console.WriteLine("ESITO " + Carte.Cercati() + " scelta=" + (a.Length > 2 && !a[2].StartsWith("--") ? Carte.Programma(a[2]) ?? "no" : "")); return 0;
                 case "controlla": { var r = new Installatore(a[1], null, null).Verifica(); Console.WriteLine("ESITO uguali={0} rovinati={1} estranei={2}", r.Uguali, string.Join(",", r.Rovinati), r.Estranei); return r.Rovinati.Count; }
                 case "togli": { var r = new Installatore(a[1], null, null).Togli(); Console.WriteLine("ESITO tolti={0} rimasti={1}", r.Tolti, string.Join(",", r.Rimasti)); return 0; }
                 case "programma": { Installatore.RadiceRegistro = @"Software\B1B_Crew_collaudo"; Installatore.MenuStart = Op("menu"); if (a[1] == "metti") Installatore.MettiProgramma(a[2], "prova", 1 << 20); else Installatore.TogliProgramma(); return 0; }

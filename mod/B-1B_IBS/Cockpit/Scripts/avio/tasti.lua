@@ -3,10 +3,12 @@
 local M = { TASTO = 11000, ASSE = 15000, FINE = 18000 }
 M.ATTESA, M.RITMO, M.SVELTO, M.MASSIMO = .4, 10, 1.5, 60      -- tenendo premuto: secondi prima di ripetere, scatti al secondo, secondi prima di accelerare, scatti al secondo a pieno (scelta nostra)
 M.CORSA = 2.5                                                 -- secondi da un capo all'altro di una manopola continua tenuta premuta
-M.NOTA = { DA = 1.10, A = 1.40, RIPOSO = 1.25, MEZZA = .125 }      -- scala degli assi legati a un dispositivo, misurata in DCS: avio/slew.lua, L.NOTA
+-- Fuori da 3000-3999 DCS consegna il valore impacchettato col numero del dispositivo (1): 1,25 + valore / 8. Misurato con tasti veri il 01/01/2027: 0 -> 1,25; 1 -> 1,375; 2 -> 1,5; 10 -> 2,5; 12 -> 2,75. Gli assi, -1..1, fanno 1,125-1,375
+M.RIPOSO, M.OTTAVO = 1.25, .125
+function M.vero(v) return (v - M.RIPOSO) / M.OTTAVO end
 local floor, abs, min, max = math.floor, math.abs, math.min, math.max
 
-function M.asse(v) local n = M.NOTA; local x = v; if v > n.DA and v < n.A then x = (v - n.RIPOSO) / n.MEZZA end; return max(-1, min(1, x)) end
+function M.asse(v) return max(-1, min(1, v)) end
 
 -- e = { clic = function(comando, valore), valore = function(comando), posto = function(), leggi = { baro, prua, rotta, canale }, aerofreno = function(x), tondo = { prua, rotta } = portano il valore al grado intero prima di una posizione esatta }
 function M.collega(e, dati)
@@ -41,7 +43,9 @@ function M.collega(e, dati)
 		elseif q.t == "cont" then local p = (x + 1) / 2; if not a.p or a.c ~= c or abs(p - a.p) > .004 or p ~= a.p and (p == 0 or p == 1) then a.p, a.c = p, c; manda(c, p) end end
 	end
 	function t.mio(k) return k > M.TASTO and k <= M.FINE and (k == M.FINE or dati[k > M.ASSE and k - M.ASSE or k - M.TASTO] ~= nil) end
-	function t.comando(k, v)
+	function t.numeri() local l = { M.FINE }; for k in pairs(dati) do l[#l + 1] = M.TASTO + k; l[#l + 1] = M.ASSE + k end; return l end
+	function t.comando(k, v)      -- v come arriva da DCS
+		v = M.vero(v)
 		if k == M.FINE then e.aerofreno((M.asse(v) + 1) / 2) elseif k > M.ASSE then asse(dati[k - M.ASSE], k, v) else tasto(dati[k - M.TASTO], k, v) end
 	end
 	function t.passo(dt)

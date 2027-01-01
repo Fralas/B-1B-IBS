@@ -36,7 +36,7 @@ Get-FileHash .\B-1B_Setup.exe
 
 To remove the mod, delete the `B-1B_IBS` folder.
 
-The moving-map charts are not included, because they belong to Eagle Dynamics. The automatic installer creates them on your PC from your own DCS maps (Caucasus and Syria). With the manual installation the map shows the live terrain relief instead.
+The moving-map charts are not included, because they belong to Eagle Dynamics. The automatic installer creates them on your PC from your own DCS maps (Caucasus and Syria). With the manual installation the map shows the live terrain relief: to get the charts too, run `B-1B_Setup.exe` once.
 
 ## Flying with a crew (2 to 4 players)
 

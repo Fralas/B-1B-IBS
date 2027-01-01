@@ -77,7 +77,7 @@ sealed class Installatore
         // 5. via i file della versione vecchia, solo quelli del suo elenco
         if (vecchio != null) foreach (var k in vecchio.File.Keys.Where(k => !nuovo.File.ContainsKey(k)).ToList()) { Conserva(k, vecchio); if (Via(P(k))) r.Tolti++; }
         // 6. carte del terreno, dalle carte di DCS di questo PC
-        if (o.Carte) try { r.CarteFatte = Carte.Fai(x, Mod, nuovo, (q, s) => Avanza(.75 + .23 * q, s), Stop); } catch (OperationCanceledException) { throw; } catch (Exception q) { Comune.Nota("carte: " + q); r.Avviso = "avv_carte"; }
+        if (o.Carte) try { Carte.Partite = Dcs; r.CarteFatte = Carte.Fai(x, Mod, nuovo, (q, s) => Avanza(.75 + .23 * q, s), Stop); if (nuovo.Generati.Count == 0 && x.Carte != "") r.Avviso = "avv_carte"; } catch (OperationCanceledException) { throw; } catch (Exception q) { Comune.Nota("carte: " + q); r.Avviso = "avv_carte"; }
         nuovo.Export = o.Export ? Export(true) : vecchio != null && vecchio.Export; if (!o.Export && nuovo.Export) { Export(false); nuovo.Export = false; }
         nuovo.Finito = true; nuovo.Scrivi(Mod); r.Estranei = Estranei(nuovo).Count; Cartelle(); Avanza(1, "av_fatto"); return r;
     }

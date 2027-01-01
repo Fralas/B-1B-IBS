@@ -83,6 +83,10 @@ cartella|DCS folder|Cartella di DCS
 sfoglia|Browse...|Sfoglia...
 o_carte|Make the moving-map charts from my DCS terrains ({0})|Crea le carte della mappa mobile dai miei terreni di DCS ({0})
 o_carte_no|Moving-map charts: no Caucasus or Syria terrain found|Carte della mappa mobile: nessun terreno Caucaso o Siria trovato
+b_terreni|Choose the DCS program folder...|Scegli la cartella del programma DCS...
+terreni_s|The folder where DCS World is installed (it contains Mods and bin-mt)|La cartella dove è installato DCS World (contiene Mods e bin-mt)
+terreni_no|This is not the DCS World program folder: {0}|Questa non è la cartella del programma DCS World: {0}
+fatto_senza| No moving-map charts: I did not find the Caucasus or Syria terrain. Choose the DCS program folder, then press Check and repair.| Mancano le carte della mappa mobile: non ho trovato i terreni Caucaso o Siria. Scegli la cartella del programma DCS, poi premi Controlla e ripara.
 o_carte_s|The charts belong to Eagle Dynamics, so they are made on your PC and are not part of the download.|Le carte sono di Eagle Dynamics, quindi si creano sul tuo PC e non sono nel pacchetto.
 o_export|Show aircraft types on the TRACKS page|Mostra i tipi degli aerei nella pagina TRACKS
 o_export_s|Adds one line to Scripts\Export.lua, a file shared with other tools. A backup is kept.|Aggiunge una riga a Scripts\Export.lua, file usato anche da altri programmi. Ne tengo una copia.

@@ -13,31 +13,42 @@ using System.Threading.Tasks;
 
 static class Carte
 {
-    const int PX = 4096, BORDO = 32; const string Avio = "Cockpit/Scripts/avio/"; public static string ProgrammaDcs;
+    const int PX = 4096, BORDO = 32; const string Avio = "Cockpit/Scripts/avio/"; public static string ProgrammaDcs, Partite; public static bool SoloRegistro;      // scelta dell'utente; cartella di Saved Games, per leggere dal registro di DCS da dove e' partito; collaudo
     sealed class Foglio { public string Teatro, Nome, Tipo, Da, A; public double X, Z, Lato; }
     struct Tassello { public int Res; public float Sud, Ovest, Nord, Est; public string Nome; }
     public static bool IndiceMappe(string n) { return n.Equals(Avio + "mappe.lua", StringComparison.OrdinalIgnoreCase); }
     static readonly CultureInfo I = CultureInfo.InvariantCulture;
     static List<Foglio> Fogli(Indice x) { return x.Carte.Split('\n').Where(r => r != "").Select(r => r.Split('|')).Select(v => new Foglio { Teatro = v[0], Nome = v[1], X = double.Parse(v[2], I), Z = double.Parse(v[3], I), Lato = double.Parse(v[4], I), Tipo = v[5], Da = v[6], A = v[7] }).ToList(); }
 
-    public static string TrovaDcs()
+    // ogni DCS che si riesce a trovare: una voce vecchia nel registro di Windows non deve nascondere quello vero, e un terreno puo' stare in uno solo
+    public static List<string> TuttiDcs()
     {
-        var l = new List<string>(); if (ProgrammaDcs != null) l.Add(ProgrammaDcs);
+        var l = new List<string>(); if (!string.IsNullOrEmpty(ProgrammaDcs)) l.Add(ProgrammaDcs); l.AddRange(DaiRegistri()); if (!SoloRegistro) {
         try { using (var k = Registry.CurrentUser.OpenSubKey(@"Software\Eagle Dynamics")) if (k != null) foreach (var n in k.GetSubKeyNames().Where(n => n.StartsWith("DCS")).OrderBy(n => n.Length)) using (var q = k.OpenSubKey(n)) l.Add(q.GetValue("Path") as string); } catch (Exception) { }
         foreach (var v in new[] { RegistryView.Registry64, RegistryView.Registry32 }) try { using (var b = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, v)) using (var q = b.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Steam App 223750")) if (q != null) l.Add(q.GetValue("InstallLocation") as string); } catch (Exception) { }
-        l.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"Eagle Dynamics\DCS World")); return l.FirstOrDefault(p => !string.IsNullOrEmpty(p) && Directory.Exists(Path.Combine(p, @"Mods\terrains")));
+        l.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"Eagle Dynamics\DCS World")); } return l.Where(Buona).Select(p => p.TrimEnd('\\', '/')).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
-    static string Cartella(string dcs, string teatro) { var c = dcs == null ? null : Path.Combine(dcs, "Mods", "terrains", teatro, "RasterCharts"); return c != null && File.Exists(Path.Combine(c, "rasterCharts.sup5")) ? c : null; }
-    public static List<string> Teatri(Indice x) { var d = TrovaDcs(); return Fogli(x).Select(f => f.Teatro).Distinct().Where(t => Cartella(d, t) != null).ToList(); }
+    static bool Buona(string p) { try { return !string.IsNullOrEmpty(p) && Directory.Exists(Path.Combine(p, @"Mods\terrains")); } catch (ArgumentException) { return false; } }
+    public static string Programma(string p) { for (int i = 0; i < 4 && !string.IsNullOrEmpty(p); i++, p = Path.GetDirectoryName(p)) if (Buona(p)) return p; return null; }      // anche se l'utente indica bin o Mods
+    static IEnumerable<string> DaiRegistri()      // "Command line: "E:\DCS World\bin-mt\DCS.exe"" nelle prime righe di dcs.log
+    {
+        var l = new List<string>(); if (Partite == null) return l;
+        foreach (var n in new[] { "dcs.log", "dcs.log.old" }) try { using (var s = new FileStream(Path.Combine(Partite, "Logs", n), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) using (var r = new StreamReader(s, Encoding.UTF8)) { string q; for (int i = 0; i < 400 && (q = r.ReadLine()) != null; i++) { var m = Regex.Match(q, @"Command line: ""?(.+?)[\\/]bin(-mt)?[\\/]DCS\.exe", RegexOptions.IgnoreCase); if (m.Success) { l.Add(m.Groups[1].Value); break; } } } } catch (Exception) { }
+        return l;
+    }
+    static string Cartella(List<string> dcs, string teatro) { return dcs.Select(d => Path.Combine(d, "Mods", "terrains", teatro, "RasterCharts")).FirstOrDefault(c => File.Exists(Path.Combine(c, "rasterCharts.sup5"))); }
+    public static List<string> Teatri(Indice x) { var d = TuttiDcs(); return Fogli(x).Select(f => f.Teatro).Distinct().Where(t => Cartella(d, t) != null).ToList(); }
+    public static string Cercati() { var d = TuttiDcs(); return "charts: DCS folders checked: " + (d.Count == 0 ? "none found" : string.Join("; ", d.Select(p => p + " (" + string.Join(" ", new[] { "Caucasus", "Syria" }.Select(t => t + (Directory.Exists(Path.Combine(p, "Mods", "terrains", t)) ? Cartella(new List<string> { p }, t) != null ? "=ok" : "=no charts" : "=missing"))) + ")"))); }
     public static long Peso(Indice x) { var t = Teatri(x); return Fogli(x).Count(f => t.Contains(f.Teatro)) * 11184952L; }
 
     public static int Fai(Indice x, string mod, Elenco e, Action<double, string> avanza, CancellationToken stop)
     {
-        var tutti = Fogli(x); var dcs = TrovaDcs(); var qui = new List<Foglio>(); int fatti = 0; long peso = Math.Max(1, tutti.Count(f => Cartella(dcs, f.Teatro) != null)); int n = 0;
+        var tutti = Fogli(x); var dcs = TuttiDcs(); var qui = new List<Foglio>(); int fatti = 0; long peso = Math.Max(1, tutti.Count(f => Cartella(dcs, f.Teatro) != null)); int n = 0;
         foreach (var g in tutti.GroupBy(f => f.Teatro))
         {
             Func<Foglio, string> chiave = f => Avio + "mappe/" + f.Nome + ".dds"; if (g.Any(f => e.File.ContainsKey(chiave(f)) && e.Generati.Contains(chiave(f)))) { qui.AddRange(g.Where(f => e.File.ContainsKey(chiave(f)))); n += g.Count(); continue; }      // gia' fatte
-            var c = Cartella(dcs, g.Key); if (c == null) continue; var tass = Tasselli(File.ReadAllBytes(Path.Combine(c, "rasterCharts.sup5"))); var arch = new Dictionary<string, string>();
+            var c = Cartella(dcs, g.Key); if (c == null) continue; try {
+            var tass = Tasselli(File.ReadAllBytes(Path.Combine(c, "rasterCharts.sup5"))); var arch = new Dictionary<string, string>();
             foreach (var z in Directory.GetFiles(c, "*.zip", SearchOption.AllDirectories)) using (var a = ZipFile.OpenRead(z)) foreach (var v in a.Entries) { var k = v.FullName.ToLowerInvariant(); if (k.EndsWith(".dds")) arch[k.Substring(0, k.Length - 4)] = z + "|" + v.FullName; }
             Directory.CreateDirectory(Path.Combine(mod, Avio.Replace('/', '\\') + "mappe"));
             foreach (var f in g)
@@ -45,6 +56,7 @@ static class Carte
                 stop.ThrowIfCancellationRequested(); avanza(n++ / (double)peso, "av_carte"); var px = Componi(f, tass, arch); if (px == null) continue; var su = Path.Combine(mod, chiave(f).Replace('/', '\\')); File.WriteAllBytes(su + ".b1btmp", Dxt1(px)); if (File.Exists(su)) File.Delete(su); File.Move(su + ".b1btmp", su);
                 e.File[chiave(f)] = Installatore.Sha(su); e.Generati.Add(chiave(f)); qui.Add(f); fatti++;
             }
+            } catch (OperationCanceledException) { throw; } catch (Exception q) { Comune.Nota("carte " + g.Key + ": " + q); }      // un terreno rovinato non toglie le carte degli altri
         }
         if (qui.Count == 0) return 0; var s = new StringBuilder("-- Written by B-1B Crew: charts made on this PC from the installed DCS terrains\nreturn { BO = " + (BORDO / (double)PX).ToString("0.0000000", I) + ",\n");
         foreach (var g in qui.GroupBy(f => f.Teatro)) { s.Append("\t" + g.Key + " = {\n"); foreach (var q in g.GroupBy(f => f.Lato)) { var p = q.First(); s.Append("\t\t{ tipo = \"" + p.Tipo + "\", da = " + p.Da + ", a = " + p.A + ", lato = " + p.Lato.ToString("0", I) + ", fogli = { " + string.Join(", ", q.Select(f => "{ \"" + f.Nome + "\", " + f.X.ToString("0", I) + ", " + f.Z.ToString("0", I) + " }")) + " } },\n"); } s.Append("\t},\n"); }

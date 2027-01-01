@@ -16,6 +16,10 @@ INSTALL
   from GitHub and downloads only the files that changed. Version 0.2 and older do not have this
   button: download and run the new B-1B_Setup.exe once.
   To repair: press "Check and repair" on the same page.
+  MAP and CHART pages: the program makes the charts on your PC from your own Caucasus and Syria
+  terrains. If it says it found no terrain, press "Choose the DCS program folder", then "Check and
+  repair". If you installed from the zip files by hand, run B-1B_Setup.exe once to get the charts.
+  On the other terrains only ELEV (live relief) is available.
   To remove: "Uninstall" in the program, or Windows Settings > Apps.
 
 WINDOWS WARNING
