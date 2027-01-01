@@ -12,7 +12,10 @@ INSTALL
   3. Check the DCS folder and press Install.
   The mod goes in Saved Games\DCS\Mods\aircraft\B-1B_IBS. The DCS program folder, your key
   bindings and your other mods are not touched. After that "B-1B Crew" is in the Start menu.
-  To update: download and run the new B-1B_Setup.exe. To repair: same button.
+  To update: open "B-1B Crew", page Install, and press "Check for updates". It gets the new program
+  from GitHub and downloads only the files that changed. Version 0.2 and older do not have this
+  button: download and run the new B-1B_Setup.exe once.
+  To repair: press "Check and repair" on the same page.
   To remove: "Uninstall" in the program, or Windows Settings > Apps.
 
 WINDOWS WARNING
@@ -49,7 +52,8 @@ CHARTS
   other terrains, the mod draws live relief.
 
 PRIVACY
-  No accounts and no statistics. The mod files are downloaded from GitHub. To find your public address the program asks two public servers
+  No accounts and no statistics. The mod files are downloaded from GitHub, and
+  the program looks for a new version there only when you press the button. To find your public address the program asks two public servers
   (Google and Cloudflare STUN); they see your IP address and nothing else.
 
 Credits and licences: CREDITS.txt

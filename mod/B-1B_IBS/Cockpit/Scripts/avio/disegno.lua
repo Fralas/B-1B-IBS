@@ -20,6 +20,9 @@ local function agg(e, o, liv)
 	e.level, e.h_clip_relation = liv or o.liv or LIV, o.taglio or h_clip_relations.COMPARE; e.use_mipfilter = true
 	local P, C = {}, {}
 	local function par(n) for i, q in ipairs(P) do if q == "B1B_AV_" .. n then return i - 1 end end; P[#P + 1] = "B1B_AV_" .. n; return #P - 1 end
+	-- SCHERMI SPENTI DOVE NON SI VEDONO (VR): DCS mette gli elementi di tutti gli schermi, per tutti gli occhi, in un blocco da 2 MB (10.082 elementi) e oltre si chiude: crash del 01/01/2027 in VR.
+	-- GRUPPO = 0 cabina davanti, 1 posti dietro (pag_*.lua, da genera_mod.py); VISTA = 0, 1 o .5 = tutti (avionica.lua). Basta sugli elementi senza genitore: i figli li seguono
+	if GRUPPO and not o.p then C[#C + 1] = { "parameter_in_range", par "VISTA", GRUPPO - .75, GRUPPO + .75 } end
 	for _, c in ipairs(o.se or {}) do C[#C + 1] = { "parameter_in_range", par(c[1]), c[2], c[3] } end
 	if o.testo then C[#C + 1] = { "text_using_parameter", par(o.testo), 0 } end
 	-- luminosita' dello schermo. Schermi anteriori (avio/regola.lua): ZONA = pagina superiore "S" o inferiore "I", poi S = simbologia o F = fondi pieni e immagini

@@ -14,11 +14,11 @@ This is an unofficial, fan-made mod. It is not made, approved or supported by Ea
 
 ## Automatic installation (recommended)
 
-1. Download `B-1B_Setup.exe` and all the `B-1B_IBS.data*` files from the [Releases page](../../releases/latest). Keep them together in the same folder.
+1. Download `B-1B_Setup.exe` from the [Releases page](../../releases/latest). It downloads the other files by itself. To install without a connection, also download all the `B-1B_IBS.data*` files and keep them in the same folder.
 2. Close DCS.
 3. Run the program, check that the DCS folder is correct and press **Install**.
 
-The same program also repairs and removes the mod. To update, download the files of the new release and run the new `B-1B_Setup.exe`.
+The same program also repairs and removes the mod. To update, open **B-1B Crew**, go to **Install** and press **Check for updates**: only the files that changed are downloaded. Version 0.2 does not have this button, so the first time download and run the new `B-1B_Setup.exe` by itself.
 
 The program is not digitally signed, so Windows may show "Windows protected your PC". Before running it, you can compare the file with the values in `SHA256SUMS.txt` on the Releases page:
 

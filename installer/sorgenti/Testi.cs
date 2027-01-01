@@ -91,6 +91,7 @@ o_fw_s|Only for this program. Windows will ask for permission; it is the only st
 b_inst|Install|Installa
 b_agg|Update|Aggiorna
 b_ripara|Check and repair|Controlla e ripara
+b_nuova|Check for updates|Cerca aggiornamenti
 b_togli|Uninstall|Disinstalla
 b_ferma|Stop|Ferma
 b_dati|Find the package...|Trova il pacchetto...
@@ -100,7 +101,9 @@ st_vecchia|Installed: {0}. This package: {1}.|Installata: {0}. Questo pacchetto:
 st_meta|The last installation was not finished. Press the button to complete it.|L'ultima installazione non è finita. Premi il pulsante per completarla.
 st_mano|A copy installed by hand was found. It will be replaced by this version.|C'è una copia installata a mano. Verrà sostituita da questa versione.
 st_nodati|To install or repair I need the files you downloaded with this program (B-1B_IBS.data1 and the others).|Per installare o riparare mi servono i file scaricati insieme a questo programma (B-1B_IBS.data1 e gli altri).
+st_cambiati|Only the files that are missing or different are downloaded.|Si scaricano solo i file mancanti o diversi.
 st_scarico|Install downloads {0} from GitHub.|Installa scarica {0} da GitHub.
+av_cerco|Looking for a new version|Cerco una versione nuova
 av_scarico|Downloading|Scarico
 av_controllo|Checking files|Controllo i file
 av_copia|Installing|Installo
@@ -108,6 +111,10 @@ av_carte|Making the charts|Creo le carte
 av_tolgo|Removing|Tolgo i file
 av_fatto|Done|Fatto
 fatto_inst|Done. {0} files written, {1} already right, {2} old files removed.|Fatto. {0} file scritti, {1} già a posto, {2} vecchi tolti.
+fatto_scarico| Downloaded: {0}.| Scaricati: {0}.
+nuova_no|You already have the latest version ({0}).|Hai già l'ultima versione ({0}).
+nuova_si|Version {0} is available. You have {1}.\n\nOnly the files that changed are downloaded. The program closes and opens again by itself. Everybody in your crew needs the same version.\n\nUpdate now?|È uscita la versione {0}. Tu hai la {1}.\n\nSi scaricano solo i file cambiati. Il programma si chiude e si riapre da solo. Tutto l'equipaggio deve avere la stessa versione.\n\nAggiorno adesso?
+nuova_bloccata|The new program was downloaded, but Windows did not start it: {0}\nFile: {1}|Il programma nuovo è scaricato, ma Windows non lo ha avviato: {0}\nFile: {1}
 fatto_estranei| {0} files in the folder are not ours: left untouched.| {0} file nella cartella non sono nostri: lasciati stare.
 fatto_togli|The mod was removed.|La mod è stata tolta.
 fatto_rimasti| Left in place because they are yours: {0}| Lasciati perché tuoi: {0}

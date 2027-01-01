@@ -18,6 +18,7 @@ M.ZONE = {
 M.BOTOLA = { -6, 7.5, -117, -93 }         -- con la scaletta giu' qui si scende
 local CIMA, FONDO = { 0, -105 }, { 0, -98 }      -- la rampa va in basso e in avanti; in fondo si e' sul piazzale
 M.RAGGIO_FUORI = 60 / I
+M.DIETRO = -80      -- y: piu' indietro si vedono gli schermi di DSO e OSO, piu' avanti quelli dei piloti. Qui si e' chinati sotto la plancia, che copre gli uni e gli altri
 -- ruote: x, y, raggio (pollici), riempite da chi collega il modulo
 local function dentro(z, x, y) return x >= z[1] and x <= z[2] and y >= z[3] and y <= z[4] end
 function M.zona(x, y) for _, z in ipairs(M.ZONE) do if dentro(z, x, y) then return z end end end
@@ -77,6 +78,11 @@ function M.nuova(c)
 		if (x - FONDO[1]) ^ 2 + (y - FONDO[2]) ^ 2 > M.RAGGIO_FUORI ^ 2 then return end
 		a.x, a.y = x, y
 		if c.scala() >= .98 and math.abs(x - FONDO[1]) < 12 and math.abs(y - FONDO[2]) < 6 then a.dove, a.s, a.senso = "scala", 1, -1; a.x, a.y = FONDO[1], FONDO[2] end
+	end
+	-- schermi da disegnare: 0 = cabina davanti (e piazzale), 1 = posti dietro, .5 = tutti, se DCS non dice il posto. i = posto da 0
+	function a.vista(i)
+		if a.stato ~= "seduto" then return a.dove ~= "fuori" and a.y < M.DIETRO and 1 or 0 end
+		return (i == 0 or i == 1) and 0 or (i == 2 or i == 3) and 1 or .5
 	end
 	siedi_subito(); return a
 end

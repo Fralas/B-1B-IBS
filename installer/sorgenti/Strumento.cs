@@ -28,6 +28,8 @@ static class Strumento
     static IPEndPoint Ep(string t) { int i = t.LastIndexOf(':'); return new IPEndPoint(IPAddress.Parse(t.Substring(0, i)), int.Parse(t.Substring(i + 1))); }
     static Indice Ind(string f) { using (var g = new GZipStream(File.OpenRead(f), CompressionMode.Decompress)) using (var r = new StreamReader(g)) return Indice.Leggi(r.ReadToEnd()); }
 
+    static int N(Indice x, List<Voce> d) { List<Tratto> t; x.Ridotto(d, out t); return t.Count; }
+
     [STAThread]
     static int Main(string[] a)
     {
@@ -40,8 +42,12 @@ static class Strumento
                 case "impacchetta": return Impacchetta(a[1], a[2], a[3]);
                 case "cifra": return ProvaCifra();
                 case "canale": return Canale(a[1] == "host");
-                case "installa": { var i = new Installatore(a[1], Ind(a[2]), a[3]); double u = -1; i.Avanza = (p, t) => { if (p - u > .1) { u = p; Console.WriteLine("  {0:P0} {1}", p, t); } }; var w = System.Diagnostics.Stopwatch.StartNew(); var r = i.Installa(new Opzioni { Carte = !C("senza-carte"), Export = C("export") }); Console.WriteLine("ESITO scritti={0} uguali={1} tolti={2} estranei={3} carte={4} rovinati={5} byte={6} avviso={7} {8:0.0}s", r.Scritti, r.Uguali, r.Tolti, r.Estranei, r.CarteFatte, string.Join(",", r.Rovinati), r.Byte, r.Avviso, w.Elapsed.TotalSeconds); return 0; }
-                case "scarica": { Scarico.Prova = C("prova"); var s = new CancellationTokenSource(); if (Op("ferma") != null) s.CancelAfter(int.Parse(Op("ferma"))); try { Scarico.Fai(Ind(a[1]), a[2], a[3], (p, t) => { }, s.Token); } catch (OperationCanceledException) { Console.WriteLine("ESITO fermato"); return 4; } Console.WriteLine("ESITO scaricato"); return 0; }
+                case "installa": { Scarico.Prova = C("prova"); var i = new Installatore(a[1], Ind(a[2]), a[3]) { Origine = Op("da") }; double u = -1; i.Avanza = (p, t) => { if (p - u > .1) { u = p; Console.WriteLine("  {0:P0} {1}", p, t); } }; var w = System.Diagnostics.Stopwatch.StartNew(); var r = i.Installa(new Opzioni { Carte = !C("senza-carte"), Export = C("export") }); Console.WriteLine("ESITO scritti={0} uguali={1} tolti={2} estranei={3} carte={4} rovinati={5} byte={6} avviso={7} scaricati={9} {8:0.0}s", r.Scritti, r.Uguali, r.Tolti, r.Estranei, r.CarteFatte, string.Join(",", r.Rovinati), r.Byte, r.Avviso, w.Elapsed.TotalSeconds, r.Scaricati); return 0; }
+                case "scarica": { Scarico.Prova = C("prova"); var x = Ind(a[1]); var voci = x.File.Where(f => Op("solo") == null || Op("solo").Split(',').Contains(f.Nome)).ToList(); var s = new CancellationTokenSource(); if (Op("ferma") != null) s.CancelAfter(int.Parse(Op("ferma"))); try { var y = Scarico.Fai(x, voci, a[2], a[3], p => { }, s.Token); var giu = y.Lunghe[0]; using (var l = new Lettore(y, a[3])) foreach (var v in y.File) try { l.Estrai(v, Path.Combine(a[3], "prova.tmp"), n => { }, s.Token); } catch (InvalidDataException) { Console.WriteLine("ESITO rovinato " + v.Nome); return 5; } Console.WriteLine("  {0} file, {1} byte", y.File.Count, giu); } catch (OperationCanceledException) { Console.WriteLine("ESITO fermato"); return 4; } Console.WriteLine("ESITO scaricato"); return 0; }
+                case "ultima": { Scarico.Prova = C("prova"); var v = Scarico.Ultima(a[1], CancellationToken.None); Console.WriteLine("ESITO ultima=" + v); if (C("programma")) { var f = Scarico.ProgrammaNuovo(a[1], v, CancellationToken.None); Console.WriteLine("ESITO programma=" + f + " " + Installatore.Sha(f)); } return 0; }
+                case "maggiore": foreach (var q in new[] { "0.10>0.9", "0.3>0.2", "1.0>0.9.9", "0.2.1>0.2", "1.0>1.0-beta", "1.0-rc2>1.0-rc1" }) { var w = q.Split('>'); Ok(Scarico.Maggiore(w[0], w[1]) && !Scarico.Maggiore(w[1], w[0]) && !Scarico.Maggiore(w[0], w[0]), q); } return guai;
+                case "indice": using (var s = System.Reflection.Assembly.LoadFile(Path.GetFullPath(a[1])).GetManifestResourceStream("indice.gz")) using (var f = File.Create(a[2])) s.CopyTo(f); return 0;
+                case "differenza": { var n = Ind(a[2]); var p = Ind(a[1]).File.ToDictionary(f => f.Nome, f => f.Sha); string h; var d = n.File.Where(f => !(p.TryGetValue(f.Nome, out h) && h == f.Sha)).ToList(); List<Tratto> t; Console.WriteLine("ESITO file={0} scaricare={1} richieste={2}", d.Count, d.Count == 0 ? 0 : n.Ridotto(d, out t).Lunghe[0], d.Count == 0 ? 0 : N(n, d)); foreach (var f in d.OrderByDescending(f => f.Lung).Take(8)) Console.WriteLine("  " + f.Nome + " " + Comune.Taglia(f.Lung)); return 0; }
                 case "controlla": { var r = new Installatore(a[1], null, null).Verifica(); Console.WriteLine("ESITO uguali={0} rovinati={1} estranei={2}", r.Uguali, string.Join(",", r.Rovinati), r.Estranei); return r.Rovinati.Count; }
                 case "togli": { var r = new Installatore(a[1], null, null).Togli(); Console.WriteLine("ESITO tolti={0} rimasti={1}", r.Tolti, string.Join(",", r.Rimasti)); return 0; }
                 case "programma": { Installatore.RadiceRegistro = @"Software\B1B_Crew_collaudo"; Installatore.MenuStart = Op("menu"); if (a[1] == "metti") Installatore.MettiProgramma(a[2], "prova", 1 << 20); else Installatore.TogliProgramma(); return 0; }
@@ -49,6 +55,7 @@ static class Strumento
 #if FINESTRA
                 case "foto": Finestra.Foto(a[1]); return 0;
                 case "clicca": Installatore.RadiceRegistro = @"Software\B1B_Crew_collaudo"; Installatore.MenuStart = Path.Combine(a[1], "menu"); Finestra.Ritocca = i => { i.Stun = new string[0]; i.ApriRouter = false; i.Case = () => new List<IPAddress> { IPAddress.Loopback }; i.Sei = () => null; }; Finestra.Clicca(a[1], Ind(a[2]), a[3], Ok); Console.WriteLine("guasti " + guai); return guai;
+                case "cliccanuova": Scarico.Prova = true; Installatore.RadiceRegistro = @"Software\B1B_Crew_collaudo"; Installatore.MenuStart = Path.Combine(a[1], "menu"); Finestra.CliccaNuova(a[1], Ind(a[2]), a[3], Ok); Console.WriteLine("guasti " + guai); Installatore.TogliProgramma(); return guai;
 #endif
             }
         }

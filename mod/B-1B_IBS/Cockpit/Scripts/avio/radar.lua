@@ -11,8 +11,8 @@ local byte = string.byte
 R.SCALE = { [-2] = .625, [-1] = 1.25, [0] = 2.5, 5, 10, 20, 40, 80, 160 }      -- le tre sotto 5 solo in HI-RES, per vedere la forma degli aerei: aggiunta nostra
 R.SETT = 60 * RAD                               -- mezzo settore
 R.VERTICE, R.RAGGIO, R.LQ, R.YQ = -1.95, 4.1, 5.2, 0      -- pollici: vertice del settore, raggio a fondo scala, lato e centro della mappa quadrata. Lo schermo e' 7,6 x 6,6: il settore di 120 gradi e' largo 2 x 4,1 x sen 60 = 7,1 e ci sta tutto
-R.RB = { n = 240, nc = 420, seg = 60, k = "S" }      -- immagine del settore: righe, colonne, colonne per stringa
-R.QD = { n = 320, nc = 320, seg = 80, k = "Q" }      -- immagine quadrata
+R.RB = { n = 240, nc = 420, seg = 140, k = "S" }      -- immagine del settore: righe, colonne, colonne per stringa
+R.QD = { n = 320, nc = 320, seg = 160, k = "Q" }      -- immagine quadrata. Pochi tratti lunghi: ogni tratto e' un elemento, e gli elementi hanno un tetto (disegno.lua, GRUPPO)
 R.TONI = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuv"      -- 48 toni, da spento a pieno (strumenti/radar_toni.py)
 R.GIRO, R.GIRO_SUOLO = 3, 4                     -- secondi per una spazzata del settore: contatti in aria, immagine del suolo
 R.TEMPI = { ["MAP"] = 7, ["DBS"] = 8 }; R.HR = { { 4, 1.2 }, { 2, 2.4 }, { 1, 7 } }; R.FINITURA = 2.4      -- HI-RES: passate { lato del punto, secondi }, poi somma di piu' viste

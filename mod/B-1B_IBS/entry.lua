@@ -9,7 +9,7 @@ declare_plugin(ID, {
 	fileMenuName  = _("B-1B IBS"),
 	shortName     = "B-1B IBS",
 	developerName = "",
-	version       = "0.2",
+	version       = "0.3",
 	binaries      = { "B1B_IBS_FM" },
 	state         = "installed",
 	info          = _("B-1B con cabina IBS (versione di prova)"),

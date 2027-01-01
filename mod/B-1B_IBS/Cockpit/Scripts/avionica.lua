@@ -349,7 +349,7 @@ end
 -- set_crew_member_seat_adjustment(posto da 0, dietro, giu', sinistra) in metri dagli occhi del posto: segni e limiti (limits_6DOF di Views.lua) misurati in DCS il 31/12/2026.
 local CAMMINA = dofile(AVIO_CARTELLA .. "cammina.lua"); local cammino, posto_mosso, sguardo = nil, nil, 0
 do
-	local I_, OX, OY = .0254, 17.31, 1.69      -- pollici; origine della cabina nel modello esterno (X, Y di genera_mod.py)
+	local vista, vista_n = nil, 0; local I_, OX, OY = .0254, 17.31, 1.69      -- pollici; origine della cabina nel modello esterno (X, Y di genera_mod.py)
 	local function dice(t) if print_message_to_user then pcall(print_message_to_user, t, 5) end end
 	local function suolo()      -- terreno sotto i piedi, in pollici di cabina: conta anche l'assetto dell'aereo fermo
 		local h, p = avio.S.hdg or 0, fm "BECC"; local x, z = OX + cammino.y * I_, cammino.x * I_
@@ -380,6 +380,7 @@ do
 		cammino.passo(PASSO, sguardo); avio.corpi.in_piedi = cammino.in_piedi()
 		if cammino.in_piedi() then local p = CAMMINA.POSTI[cammino.posto]; posto_mosso = cammino.posto; metti_testa(posto_mosso, -(cammino.y - p[2]) * I_, -cammino.z * I_, -(cammino.x - p[1]) * I_)
 		elseif posto_mosso then metti_testa(posto_mosso, 0, 0, 0); posto_mosso = nil end
+		local v = cammino.vista(AVIO_LEGAMI.posto()); vista_n = vista_n + 1; if v ~= vista or vista_n > 20 then vista, vista_n = v, 0; metti("AV_VISTA", v) end      -- schermi accesi solo dove si vedono (disegno.lua, GRUPPO); riscritto perche' DCS perde i primi valori
 	end
 end
 local posizioni = dofile(AVIO_CARTELLA .. "posizioni.lua") { fm = fm, est = est, metti = metti, v = function(a) return tonumber(stato[comando_di_argomento[a]]) or 0 end, stato = function() return avio.soffitto and avio.soffitto() or {} end }

@@ -24,8 +24,22 @@ static class Lzms
 }
 struct Blocco { public int Parte, Chiuso; public long Dove; public uint Alg; }
 sealed class Voce { public string Nome, Sha; public long Lung; public List<Blocco> Blocchi = new List<Blocco>(); }
+struct Tratto { public int Parte; public long Da, Lung, Qui; }      // un pezzo continuo di un file di dati, e dove va nel file ridotto
 sealed class Indice
 {
+    // gli stessi file con i blocchi in fila in un file solo: per aggiornare si scaricano quelli e basta. Due pezzi vicini si uniscono: costa meno di un'altra richiesta
+    public Indice Ridotto(IEnumerable<Voce> voci, out List<Tratto> tratti)
+    {
+        var v = voci.ToList(); var t = new List<Tratto>(); long qui = 0; var dove = new Dictionary<string, long>(); Func<Blocco, string> k = b => b.Parte + ":" + b.Dove;
+        foreach (var b in v.SelectMany(f => f.Blocchi).GroupBy(k).Select(g => g.First()).OrderBy(b => b.Parte).ThenBy(b => b.Dove))
+        {
+            int u = t.Count - 1; long buco = u >= 0 && t[u].Parte == b.Parte ? b.Dove - t[u].Da - t[u].Lung : -1;
+            if (buco >= 0 && buco <= 512 << 10) { var q = t[u]; q.Lung += buco + b.Chiuso; t[u] = q; qui += buco + b.Chiuso; } else { t.Add(new Tratto { Parte = b.Parte, Da = b.Dove, Lung = b.Chiuso, Qui = qui }); qui += b.Chiuso; }
+            dove[k(b)] = qui - b.Chiuso;
+        }
+        tratti = t; var r = new Indice { Versione = Versione, Impronta = Impronta, Build = Build }; r.Parti.Add("B-1B_IBS.data_" + Build); r.Lunghe.Add(qui);
+        r.File = v.Select(f => new Voce { Nome = f.Nome, Sha = f.Sha, Lung = f.Lung, Blocchi = f.Blocchi.Select(b => new Blocco { Parte = 0, Dove = dove[k(b)], Chiuso = b.Chiuso, Alg = b.Alg }).ToList() }).ToList(); return r;
+    }
     public const int PEZZO = 16 << 20; public string Versione, Impronta, Build, Carte = ""; public List<string> Parti = new List<string>(); public List<long> Lunghe = new List<long>(); public List<Voce> File = new List<Voce>();
     public long Totale { get { return File.Sum(f => f.Lung); } }
     public string Testo()

@@ -27,12 +27,12 @@ sealed class Elenco      // elenco dei file installati, dentro la mod
     }
 }
 sealed class Opzioni { public bool Carte = true, Export, Programma = true; }
-sealed class Resoconto { public int Scritti, Uguali, Tolti, Estranei, CarteFatte; public long Byte; public List<string> Rovinati = new List<string>(), Rimasti = new List<string>(); public string Avviso; }
+sealed class Resoconto { public int Scritti, Uguali, Tolti, Estranei, CarteFatte; public long Byte, Scaricati; public List<string> Rovinati = new List<string>(), Rimasti = new List<string>(); public string Avviso; }
 
 sealed class Installatore
 {
     public static bool ProvaSenzaDcs; public static string RadiceRegistro = @"Software\Microsoft\Windows\CurrentVersion\Uninstall", MenuStart = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
-    public readonly string Dcs, Mod; readonly Indice x; readonly string dati; public Action<double, string> Avanza = (a, b) => { }; public CancellationToken Stop;
+    public readonly string Dcs, Mod; readonly Indice x; readonly string dati; public Action<double, string> Avanza = (a, b) => { }; public CancellationToken Stop; public string Origine;      // Origine: i dati non sono qui, si scaricano da li' soltanto quelli dei file da scrivere
     public Installatore(string cartellaDcs, Indice i, string cartellaDati) { Dcs = cartellaDcs; Mod = Path.Combine(cartellaDcs, "Mods", "aircraft", "B-1B_IBS"); x = i; dati = cartellaDati; }
 
     public static List<string> Varianti(string partite) { var r = new List<string>(); try { foreach (var d in Directory.GetDirectories(partite, "DCS*")) { var n = Path.GetFileName(d); if (Regex.IsMatch(n, @"^DCS(\.[\w-]+)?$", RegexOptions.IgnoreCase) && (Directory.Exists(Path.Combine(d, "Config")) || Directory.Exists(Path.Combine(d, "Logs")) || Directory.Exists(Path.Combine(d, "Mods")))) r.Add(d); } } catch (IOException) { } catch (UnauthorizedAccessException) { } return r.OrderBy(d => d.Length).ToList(); }
@@ -45,7 +45,7 @@ sealed class Installatore
     // installa, aggiorna e ripara sono la stessa cosa: portare i file al contenuto del pacchetto, riscrivendo solo quelli diversi
     public Resoconto Installa(Opzioni o)
     {
-        Fermati(); if (x == null) throw new Errore("err_dati", "?"); var manca = Lettore.Manca(x, dati); if (manca != null) throw new Errore("err_dati", manca);
+        Fermati(); if (x == null) throw new Errore("err_dati", "?"); var manca = Origine != null ? null : Lettore.Manca(x, dati); if (manca != null) throw new Errore("err_dati", manca);
         if (File.Exists(Mod) || Directory.Exists(Mod) && (File.GetAttributes(Mod) & FileAttributes.ReparsePoint) != 0) throw new Errore("err_collegamento", Mod);
         var r = new Resoconto(); var vecchio = Elenco.Leggi(Mod); var nuovo = new Elenco { Versione = x.Versione, Build = x.Build, Impronta = x.Impronta };
         // 1. che cosa manca o e' diverso
@@ -61,16 +61,19 @@ sealed class Installatore
         // 2. spazio: i file nuovi piu' il maggiore, che per un attimo esiste due volte
         long serve = da.Sum(v => { var f = new FileInfo(P(v.Nome)); return Math.Max(0, v.Lung - (f.Exists ? f.Length : 0)); }) + (da.Count > 0 ? da.Max(v => v.Lung) : 0) + (o.Carte ? Carte.Peso(x) : 0) + (200L << 20);
         Directory.CreateDirectory(Mod); long libero = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(Mod))).AvailableFreeSpace; if (libero < serve) throw new Errore("err_spazio", Comune.Taglia(serve) + " / " + Comune.Taglia(libero));
+        var y = x; double su = .15, giu = o.Carte ? .75 : .98; if (Origine != null && da.Count > 0) { List<Tratto> tr; r.Scaricati = x.Ridotto(da, out tr).Lunghe[0]; if (Path.GetPathRoot(Path.GetFullPath(dati)).Equals(Path.GetPathRoot(Path.GetFullPath(Mod)), StringComparison.OrdinalIgnoreCase) && libero < serve + r.Scaricati) { var gia = Directory.Exists(dati) ? new DirectoryInfo(dati).GetFiles("B-1B_IBS.data_*").Sum(f => f.Length) : 0; if (libero + gia < serve + r.Scaricati) throw new Errore("err_spazio", Comune.Taglia(serve + r.Scaricati) + " / " + Comune.Taglia(libero + gia)); } su = .6; y = Scarico.Fai(x, da, Origine, dati, q => Avanza(.15 + .45 * q, "av_scarico"), Stop); Fermati(); }
+        var voci = y.File.ToDictionary(v => v.Nome);
         // 3. elenco provvisorio (vecchi + nuovi): se si interrompe, la volta dopo si riprende e nulla resta orfano
         var tutti = new Elenco { Versione = x.Versione, Build = x.Build, Impronta = x.Impronta, Export = vecchio != null && vecchio.Export }; if (vecchio != null) { foreach (var k in vecchio.File) tutti.File[k.Key] = k.Value; tutti.Generati.UnionWith(vecchio.Generati); } foreach (var k in nuovo.File) tutti.File[k.Key] = k.Value; tutti.Scrivi(Mod);
         // 4. scrittura: prima accanto, poi al posto del vecchio
         long peso = Math.Max(1, da.Sum(v => v.Lung)), fatti = 0;
-        using (var l = new Lettore(x, dati)) foreach (var v in da)
+        try { if (da.Count > 0) using (var l = new Lettore(y, dati)) foreach (var v in da)
             {
                 var f = P(v.Nome); var t = f + ".b1btmp"; Directory.CreateDirectory(Path.GetDirectoryName(f));
-                try { l.Estrai(v, t, n => { fatti += n; Avanza(.15 + (o.Carte ? .6 : .83) * fatti / peso, "av_copia"); }, Stop); if (File.Exists(f)) { Conserva(v.Nome, vecchio); File.SetAttributes(f, FileAttributes.Normal); File.Delete(f); } File.Move(t, f); }
+                try { l.Estrai(voci[v.Nome], t, n => { fatti += n; Avanza(su + (giu - su) * fatti / peso, "av_copia"); }, Stop); if (File.Exists(f)) { Conserva(v.Nome, vecchio); File.SetAttributes(f, FileAttributes.Normal); File.Delete(f); } File.Move(t, f); }
                 catch (InvalidDataException q) { throw new Errore("err_dati_rotti", q.Message); } finally { if (File.Exists(t)) File.Delete(t); } r.Scritti++; r.Byte += v.Lung;
-            }
+            } } catch (Errore e) { if (Origine != null && e.Chiave == "err_dati_rotti") Scarico.Pulisci(dati); throw; }      // scaricato male: la volta dopo si riscarica
+        if (Origine != null) Scarico.Pulisci(dati);
         // 5. via i file della versione vecchia, solo quelli del suo elenco
         if (vecchio != null) foreach (var k in vecchio.File.Keys.Where(k => !nuovo.File.ContainsKey(k)).ToList()) { Conserva(k, vecchio); if (Via(P(k))) r.Tolti++; }
         // 6. carte del terreno, dalle carte di DCS di questo PC
@@ -119,7 +122,7 @@ sealed class Installatore
     }
     public static void TogliProgramma()
     {
-        Scarico.Pulisci(); Via(Collegamento); Registry.CurrentUser.DeleteSubKeyTree(RadiceRegistro + @"\B-1B_IBS_Crew", false); foreach (var f in new[] { "crew.dat", "settings.txt", "log.txt" }) Via(Path.Combine(Comune.CartellaApp, f)); try { Via(Eseguibile); } catch (UnauthorizedAccessException) { } catch (IOException) { }
+        Scarico.Pulisci(); Scarico.PulisciNuova(); Via(Collegamento); Registry.CurrentUser.DeleteSubKeyTree(RadiceRegistro + @"\B-1B_IBS_Crew", false); foreach (var f in new[] { "crew.dat", "settings.txt", "log.txt" }) Via(Path.Combine(Comune.CartellaApp, f)); try { Via(Eseguibile); } catch (UnauthorizedAccessException) { } catch (IOException) { }
         if (Directory.Exists(Comune.CartellaApp) && !Directory.EnumerateFileSystemEntries(Comune.CartellaApp).Any()) Directory.Delete(Comune.CartellaApp);
     }
 
