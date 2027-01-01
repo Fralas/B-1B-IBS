@@ -73,6 +73,6 @@ Large files (Blender models, textures, DCS models) are on the [Releases page](..
 ## Credits and licences
 
 - Source code: GPL-3.0, see [LICENSE](LICENSE). Models, textures and sounds are not covered by it.
-- Part of the exterior comes from "Rockwell B-1B Lancer" by Muhamad Mirza Arrafi, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), modified.
+- Third-party credits: see [CREDITI.txt](mod/B-1B_IBS/CREDITI.txt).
 - Crew bodies: based on MakeHuman, CC0.
 - AI tools were used for the code and for parts of the 3D model.
