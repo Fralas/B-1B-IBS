@@ -1,10 +1,10 @@
-# File della mod che NON entrano nel pacchetto. Un percorso per riga, * = qualsiasi testo.
-# Fogli ricavati dalle carte (RasterCharts) e dal terreno di DCS, di Eagle Dynamics: RIFERIMENTI.md e strumenti/mappe.py dicono di non distribuirli.
-# Le carte (C) le rifa' l'installatore sul PC di chi installa; senza i fogli E, L, R, S la mod disegna il rilievo dal vivo.
+# Mod files that do NOT go in the package. One path per line, * = any text.
+# Sheets made from the DCS charts (RasterCharts) and terrain, which belong to Eagle Dynamics.
+# The installer makes the charts (C) again on the user's PC; without the E, L, R and S sheets the mod draws live relief.
 Cockpit/Scripts/avio/mappe/*
-# Centri abitati, edifici, strade e taxiway per il radar, letti dalle mappe di DCS installate (strumenti/radar_suolo.py, radar_edifici.py): stesso motivo. Senza, il radar usa solo il terreno chiesto dal vivo a DCS.
+# Towns, buildings, roads and taxiways for the radar, read from the installed DCS maps: same reason. Without them the radar only uses the live DCS terrain.
 Cockpit/Scripts/avio/radar_mappe/*
 Cockpit/Scripts/avio/radar_suolo_*.bin
 Cockpit/Scripts/avio/radar_edifici_*.lua
-# Copie di lavoro
+# Working copies
 *.bak

@@ -25,9 +25,9 @@ Passo "Pacchetto, versione $Versione"; Get-ChildItem $Uscita -File | Where-Objec
 $a=@('impacchetta',$foto,$Uscita,$Cache,'--esclusi',"$PSScriptRoot\esclusi.txt",'--indice',"$lav\indice.gz",'--versione',$Versione); if($Veloce){$a+='--veloce'}; & $st $a; if($LASTEXITCODE){Basta 'pacchetto'}
 Get-ChildItem $Uscita -Filter 'B-1B_IBS.data*' | Where-Object { $_.Length -ge 2GB } | ForEach-Object { Basta "$($_.Name) supera 2 GB: GitHub non lo accetta" }
 Passo 'Programma'; & $st foto "$lav\foto" | Out-Null; $exe="$Uscita\B-1B_Setup.exe"
-& powershell -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\sorgenti\compila_programma.ps1" -Uscita $exe -Indice "$lav\indice.gz" -Versione $Versione -Icona "$lav\foto\icona.ico" -Crediti "$foto\CREDITI.txt" -Lavoro $lav -Origine $origine; if($LASTEXITCODE){Basta 'compilazione del programma'}
+& powershell -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\sorgenti\compila_programma.ps1" -Uscita $exe -Indice "$lav\indice.gz" -Versione $Versione -Icona "$lav\foto\icona.ico" -Crediti "$foto\CREDITS.txt" -Lavoro $lav -Origine $origine; if($LASTEXITCODE){Basta 'compilazione del programma'}
 if($Firma){Passo 'Firma'; & "$PSScriptRoot\firma.ps1" -File $exe; if(!$?){Basta 'firma non riuscita'}}
-Copy-Item "$PSScriptRoot\README.txt" "$Uscita\README.txt"; Copy-Item "$foto\CREDITI.txt" "$Uscita\CREDITS.txt"; Copy-Item "$PSScriptRoot\relay\relay.py" "$Uscita\relay.py"
+Copy-Item "$PSScriptRoot\README.txt" "$Uscita\README.txt"; Copy-Item "$foto\CREDITS.txt" "$Uscita\CREDITS.txt"; Copy-Item "$PSScriptRoot\relay\relay.py" "$Uscita\relay.py"
 Passo 'Ricerca di dati personali nei file finali'; $spie=@($env:USERNAME,$env:COMPUTERNAME,'\Users\','/Users/','\AppData\','scratch-20') | Where-Object { $_.Length -gt 3 }; $l1=[Text.Encoding]::GetEncoding(28591); $male=0
 $gz=New-Object IO.Compression.GZipStream([IO.File]::OpenRead("$lav\indice.gz")),([IO.Compression.CompressionMode]::Decompress); $r=New-Object IO.StreamReader($gz); $testi=@{'indice'=$r.ReadToEnd()}; $r.Close()
 Get-ChildItem $Uscita -File | Where-Object { $_.Name -notlike '*.data*' } | ForEach-Object { $x=$l1.GetString([IO.File]::ReadAllBytes($_.FullName)); $testi[$_.Name]=$x+"`n"+$x.Replace("`0",'') }

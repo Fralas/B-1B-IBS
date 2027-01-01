@@ -4,8 +4,6 @@ A free, four-seat B-1B Lancer mod for DCS World: pilot, copilot, DSO and OSO.
 
 This is an unofficial, fan-made mod. It is not made, approved or supported by Eagle Dynamics, Boeing or the U.S. Air Force.
 
-[Versione italiana](README.it.md)
-
 ![B-1B](models/exterior.jpg)
 
 ## What you need
@@ -73,6 +71,6 @@ Large files (Blender models, textures, DCS models) are on the [Releases page](..
 ## Credits and licences
 
 - Source code: GPL-3.0, see [LICENSE](LICENSE). Models, textures and sounds are not covered by it.
-- Third-party credits: see [CREDITI.txt](mod/B-1B_IBS/CREDITI.txt).
+- Third-party credits: see [CREDITS.txt](mod/B-1B_IBS/CREDITS.txt).
 - Crew bodies: based on MakeHuman, CC0.
 - AI tools were used for the code and for parts of the 3D model.

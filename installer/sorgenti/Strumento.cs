@@ -62,7 +62,7 @@ static class Strumento
     static int Verifica(string mod, string sorg)
     {
         var tutti = Directory.GetFiles(mod, "*", SearchOption.AllDirectories).Select(f => f.Substring(mod.TrimEnd('\\', '/').Length + 1).Replace('\\', '/')).OrderBy(f => f, StringComparer.Ordinal).ToList(); Func<string, string> P = n => Path.Combine(mod, n);
-        foreach (var n in new[] { "entry.lua", "aereo.lua", "Views.lua", "CREDITI.txt", "bin/B1B_IBS_FM.dll", "Cockpit/Scripts/avionica.lua", "Cockpit/Scripts/avio/versione.lua", "Cockpit/Scripts/avio/mappe.lua", "Cockpit/Shape/Cockpit_B-1B.edm", "Shapes/B-1B_IBS_EXT.edm" }) if (!File.Exists(P(n))) Ok(false, "manca " + n);
+        foreach (var n in new[] { "entry.lua", "aereo.lua", "Views.lua", "CREDITS.txt", "bin/B1B_IBS_FM.dll", "Cockpit/Scripts/avionica.lua", "Cockpit/Scripts/avio/versione.lua", "Cockpit/Scripts/avio/mappe.lua", "Cockpit/Shape/Cockpit_B-1B.edm", "Shapes/B-1B_IBS_EXT.edm" }) if (!File.Exists(P(n))) Ok(false, "manca " + n);
         var strani = tutti.Where(n => !Ammessi.Contains(Path.GetExtension(n).ToLowerInvariant()) || Regex.IsMatch(n, @"\.b1btmp|manifest\.bin|~$|\bcopia\b|\.bak", RegexOptions.IgnoreCase)).ToList(); Ok(strani.Count == 0, "tipi di file attesi, " + tutti.Count + " file " + string.Join(", ", strani)); Ok(tutti.All(Elenco.Sano) && tutti.All(n => n.All(c => c < 128 && c != '|')), "nomi di file semplici");
         var brutti = new ConcurrentBag<string>(); var privati = new ConcurrentBag<string>(); var utente = Environment.UserName; var spie = new[] { utente, Environment.MachineName, @":\Users\", ":/Users/", @"\AppData\", "/AppData/", "scratch-20", ".pdb" }.Where(s => s.Length > 3).ToArray(); var e = Encoding.GetEncoding(28591);
         Parallel.ForEach(tutti, new ParallelOptions { MaxDegreeOfParallelism = 4 }, n =>
@@ -74,7 +74,7 @@ static class Strumento
         Ok(brutti.IsEmpty, "nessun residuo di prova " + string.Join(", ", brutti)); Ok(privati.IsEmpty, "nessun nome utente o percorso personale " + string.Join(", ", privati));
         foreach (var n in new[] { "avionica.lua", "ciclo.lua" }) { var s = Path.Combine(sorg, n); if (File.Exists(s)) Ok(Installatore.Sha(s) == Installatore.Sha(P("Cockpit/Scripts/" + n)), n + " identica alla sorgente (se no: rifare mod/genera_mod.py)"); }
         using (var m = MD5.Create()) { var l = new List<byte[]>(); foreach (var c in new[] { "Cockpit/Scripts", "Cockpit/Scripts/avio" }) foreach (var f in Directory.GetFiles(Path.Combine(Op("intera", mod), c), "*.lua").Where(f => Path.GetFileName(f) != "versione.lua").OrderBy(Path.GetFileName, StringComparer.Ordinal)) l.Add(File.ReadAllBytes(f)); var h = Comune.Esa(m.ComputeHash(Comune.Unisci(l.ToArray()))).Substring(0, 10); Ok(h == Installatore.ImprontaInstallata(mod), "impronta di versione.lua giusta " + h); }
-        Ok(File.ReadAllText(P("CREDITI.txt")).Contains("CC BY 4.0"), "CREDITI.txt presente"); return guai;
+        Ok(File.ReadAllText(P("CREDITS.txt")).Contains("CC BY 4.0"), "CREDITS.txt presente"); return guai;
     }
 
     // ---------------------------------------------------------------- pacchetto
