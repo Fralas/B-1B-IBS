@@ -1,0 +1,7 @@
+* text=auto
+*.png binary
+*.wav binary
+*.owv binary
+*.dlg binary
+*.jpg binary
+*.sdef text

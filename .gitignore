@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+strumento/
+uscita/
+cache/
+*.data[0-9]*

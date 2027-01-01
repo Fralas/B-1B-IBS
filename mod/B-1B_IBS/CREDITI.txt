@@ -1,0 +1,8 @@
+B-1B IBS per DCS World - crediti
+
+Modello esterno: "Rockwell B-1B Lancer" di Muhamad Mirza Arrafi (Sketchfab), licenza Creative Commons Attribution 4.0 (CC BY 4.0,
+https://creativecommons.org/licenses/by/4.0/). Modificato: superfici mobili separate e animate, materiali e texture convertiti per DCS.
+
+Modello di volo: scritto per questa mod con l'interfaccia pubblica di Eagle Dynamics. Tarato sui dati di volo pubblicati in:
+- Jonathon Malycke, "Developmental Evaluation of the B-1B Aircraft", Florida Institute of Technology, 2022
+- Robert W. Gates, "Flight Test Evaluation of the B-1B Lancer for the Heavy Bomber Mission", Florida Institute of Technology, 2023

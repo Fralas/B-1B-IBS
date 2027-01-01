@@ -1,0 +1,6 @@
+model = {
+	lods = {
+		{"B-1B_IBS_EXT.edm", 50000.0},
+	},
+	collision_shell = "B-1B_IBS_EXT_COLLISION.edm",
+}
