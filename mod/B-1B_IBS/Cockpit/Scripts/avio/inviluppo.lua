@@ -20,6 +20,15 @@ local DB = {
 	},
 }
 local KIND = { ["GBU-31"] = "GBU31", ["GBU-31V3"] = "GBU31", ["GBU-38"] = "GBU38", ["GBU-54"] = "GBU54", ["AGM-154A"] = "JSOW", ["AGM-154C"] = "JSOW" }
+-- CBU-103 / CBU-105 (WCMD): DCS non ha per loro una LaunchDistData. Non planano: la coda corregge solo vento ed errori attorno alla caduta balistica.
+-- Centro = gittata balistica con K 0,86, misurato in DCS sulla CBU-87 (stesso contenitore SUU-65, vedi M.DRAG in sgancio.lua).
+-- STIMA NOSTRA, non dati pubblicati: margine lungo +5% della quota sul bersaglio, corto -10%, di lato 8%. Tenuta stretta apposta: BOMB AUTO sgancia al bordo lontano.
+local WCMD = { ["CBU-103"] = true, ["CBU-105"] = true }; local WK, LUNGO, CORTO, LATO = .86, .05, .10, .08
+local function wcmd(h, v)
+	if h < ALT[1] or h > ALT[#ALT] or v < SPD[1] or v > SPD[#SPD] then return end
+	local r = v * math.sqrt(2 * h / 9.80665) * WK
+	return r - CORTO * h, r + LUNGO * h, math.deg(math.atan(LATO * h / r))
+end
 local function bracket(a, v)
 	if v < a[1] or v > a[#a] then return end
 	for i = 1, #a - 1 do if v <= a[i + 1] then return i, (v - a[i]) / (a[i + 1] - a[i]) end end
@@ -31,6 +40,7 @@ local function leggi(t, h, v)
 	local x, y = r(ai), r(ai + 1); return x + (y - x) * ah
 end
 return function(tipo, quota, velocita)
+	if WCMD[tipo] then return wcmd(quota, velocita) end
 	local d = DB[KIND[tipo]]; if not d then return end
 	local minimo, massimo = leggi(d.min, quota, velocita), leggi(d.max, quota, velocita)
 	if not minimo or not massimo or minimo <= 0 or massimo <= minimo then return end

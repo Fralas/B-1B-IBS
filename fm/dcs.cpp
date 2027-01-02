@@ -20,6 +20,7 @@
 #include "pod_camera.h"
 #include "mouse.h"
 #include "laser.h"
+#include "nvg.h"
 using namespace b1;
 
 static Aereo A; static Ingresso I; static Vec vento;
@@ -44,7 +45,7 @@ struct Cabina {
 } cab;
 struct Voce { const char* nome; void* p; };
 static Voce DATI[] = { {"B1BFM_FRECCIA",0},{"B1BFM_SLAT",0},{"B1BFM_FLAP",0},{"B1BFM_AEROFRENO",0},{"B1BFM_STAB",0},{"B1BFM_TIMONE",0},{"B1BFM_TRIM_ROLL",0},{"B1BFM_CARRELLO",0},{"B1BFM_BARRA_B",0},{"B1BFM_BARRA_R",0},
-	{"B1BFM_PEDALI",0},{"B1BFM_MASSA",0},{"B1BFM_STALLO",0},{"B1BFM_FRECCIA_CMD",0},{"B1BFM_FLAP_CMD",0},{"B1BFM_CARRELLO_CMD",0},{"B1BFM_ALFA",0},{"B1BFM_KCAS",0},{"B1BFM_ATTIVO",0},{"B1BFM_TERRA",0},{"B1BFM_NZ",0},{"B1BFM_PARK",0},{"B1BFM_GAMMA",0},{"B1BFM_QUOTA",0},{"B1BFM_MACH",0},{"B1BFM_SUOLO",0},{"B1BFM_CAS_MS",0},{"B1BFM_BETA",0},{"B1BFM_ROLL",0},{"B1BFM_BECC",0},{"B1BFM_HDG",0},{"B1BFM_X",0},{"B1BFM_Z",0},{"B1BFM_VX",0},{"B1BFM_VY",0},{"B1BFM_VZ",0},{"B1BFM_VENTO_X",0},{"B1BFM_VENTO_Z",0},{"B1BFM_FRENO_SX",0},{"B1BFM_FRENO_DX",0},{"B1BFM_FUOCO1",0},{"B1BFM_FUOCO2",0},{"B1BFM_FUOCO3",0},{"B1BFM_FUOCO4",0},{"B1BFM_TEMP",0},{"B1BFM_PRESS",0},{"B1BFM_ALFA_LIM",0},{"B1BFM_VMIN",0} };
+	{"B1BFM_PEDALI",0},{"B1BFM_MASSA",0},{"B1BFM_STALLO",0},{"B1BFM_FRECCIA_CMD",0},{"B1BFM_FLAP_CMD",0},{"B1BFM_CARRELLO_CMD",0},{"B1BFM_ALFA",0},{"B1BFM_KCAS",0},{"B1BFM_ATTIVO",0},{"B1BFM_TERRA",0},{"B1BFM_NZ",0},{"B1BFM_PARK",0},{"B1BFM_GAMMA",0},{"B1BFM_QUOTA",0},{"B1BFM_MACH",0},{"B1BFM_SUOLO",0},{"B1BFM_CAS_MS",0},{"B1BFM_BETA",0},{"B1BFM_ROLL",0},{"B1BFM_BECC",0},{"B1BFM_HDG",0},{"B1BFM_X",0},{"B1BFM_Z",0},{"B1BFM_VX",0},{"B1BFM_VY",0},{"B1BFM_VZ",0},{"B1BFM_VENTO_X",0},{"B1BFM_VENTO_Z",0},{"B1BFM_FRENO_SX",0},{"B1BFM_FRENO_DX",0},{"B1BFM_FUOCO1",0},{"B1BFM_FUOCO2",0},{"B1BFM_FUOCO3",0},{"B1BFM_FUOCO4",0},{"B1BFM_TEMP",0},{"B1BFM_PRESS",0},{"B1BFM_ALFA_LIM",0},{"B1BFM_VMIN",0},{"B1BFM_GND_SPLR",0} };
 static Voce MOT[4][9]; static char NOMI[4][9][28];
 // impianti (impianti.h): pressioni psi, galloni letti, tensioni e frequenze, livello 0 niente 1 batteria 2 emergenza 3 rete ridotta 4 tutto
 static Voce IMPF[] = { {"B1BFM_PSI1",0},{"B1BFM_PSI2",0},{"B1BFM_PSI3",0},{"B1BFM_PSI4",0},{"B1BFM_HQTY1",0},{"B1BFM_HQTY2",0},{"B1BFM_HQTY3",0},{"B1BFM_HQTY4",0},{"B1BFM_GV1",0},{"B1BFM_GV2",0},{"B1BFM_GV3",0},{"B1BFM_GH1",0},{"B1BFM_GH2",0},{"B1BFM_GH3",0},{"B1BFM_EMERV",0},{"B1BFM_DCV",0},{"B1BFM_LIVELLO",0},{"B1BFM_APU1",0},{"B1BFM_APU2",0},
@@ -81,29 +82,34 @@ static bool scarico = false, antiskid = true, freno_em = false; static int trim_
 static bool origine = false, spostato = false; static double in0[3];      // origine che arretra sull'esca: muovi_origine
 static double gamma_dcs = 0, prua = 0, pos_x = 0, pos_z = 0; static Vec vel, vento_mondo;      // assi del mondo: x nord, y su, z est
 static int guasto_scas = 0;      // centraline SCAS guaste: bit 1,2 beccheggio, 4,8 rollio, 16,32 imbardata
-// Bersaglio delle armi guidate GPS (JDAM, JSOW). avSimpleWeaponSystem passa a DCS un punto fisso a 10 km davanti all'aereo
-// (visto nel registro il 27/12/2026: 10000 * direzione + quota + 7,77 m); con quel punto la bomba non sa dove sia il bersaglio.
-// Scelta nostra: si aggancia la funzione esportata wAmmunitionGuided::assignTargetPoint di Weapons.dll e, per il breve istante
-// di uno sgancio deciso dalla nostra avionica, si sostituisce quel punto con le coordinate del bersaglio programmato,
-// negli stessi assi del mondo di DCS (x nord, y quota, z est). Il numero d'ordine ARM_N evita di riusare un bersaglio vecchio.
-// Se DCS cambia la funzione, l'aggancio non riesce e resta il comportamento precedente, senza danni.
+// Coda circolare dei bersagli delle armi guidate GPS (JDAM, JSOW). avSimpleWeaponSystem passa a DCS un punto fisso a 10 km davanti all'aereo
+// (visto nel registro il 27/12/2026: 10000 * direzione + quota + 7,77 m); con quel punto la bomba non sa dove sia il bersaglio. Scelta nostra:
+// si aggancia la funzione esportata wAmmunitionGuided::assignTargetPoint di Weapons.dll e, per ogni bomba decisa dalla nostra avionica, si sostituisce
+// quel punto con le coordinate del bersaglio programmato (assi del mondo di DCS: x nord, y quota, z est). L'avionica accoda un punto per ogni sgancio nei
+// parametri ARM_X/Y/Z<j> (j = (N-1) % RINGE), con N = numero totale di ordini; qui se ne consuma UNO per ogni chiamata, in ordine (mira_consumato). Cosi'
+// ogni bomba prende il proprio bersaglio anche quando DCS assegna i punti in blocco: salvo rapido in AUTO, o tutte insieme all'uscita dall'active pause.
+// Prima un unico slot tenuto 150 ms faceva finire piu' bombe sullo stesso bersaglio (12 su 3, segnalato il 01/01/2027). Tutto vive nei parametri cockpit:
+// non dipende dal passo del modello di volo, che in active pause e' fermo, e non scade nel tempo (regge una pausa di qualsiasi durata prima del rilascio).
+// DCS chiama assignTargetPoint una volta per ogni arma guidata lanciata, percio' mira_consumato raggiunge sempre N. RINGE (32) >= carico massimo di armi
+// guidate (24 JDAM), con margine. Se DCS cambia la funzione, l'aggancio non riesce e resta il comportamento precedente, senza danni.
 typedef void (*P_ASSEGNA)(void*, const float*);
 static P_ASSEGNA assegna_originale = nullptr;
-static double mira_x = 0, mira_y = 0, mira_z = 0, mira_n = -1, mira_scadenza = 0; static bool mira_in_corso = false;
+static const int RINGE = 32;
+static double mira_consumato = 0, mira_ultimo_n = 0;
 static void assegna_nostro(void* arma, const float* punto) {
 	if (cab.pronta) {
-		static Voce vx = { "B1BCMD_ARM_X", 0 }, vy = { "B1BCMD_ARM_Y", 0 }, vz = { "B1BCMD_ARM_Z", 0 }, vn = { "B1BCMD_ARM_N", 0 }, vp = { "B1BCMD_ARM_PRONTO", 0 };
-		double pronto = cab.leggi(vp.p, vp.nome, 0), n = cab.leggi(vn.p, vn.nome, 0);
-		if (pronto > .5 && n != mira_n) {      // nuovo ordine di sgancio: si prende il bersaglio e lo si tiene per un breve salvo
-			mira_n = n; mira_x = cab.leggi(vx.p, vx.nome, 0); mira_y = cab.leggi(vy.p, vy.nome, 0); mira_z = cab.leggi(vz.p, vz.nome, 0);
-			mira_in_corso = true; mira_scadenza = (double)GetTickCount64() + 150;
-		}
-	}
-	if (mira_in_corso) {
-		if ((double)GetTickCount64() > mira_scadenza) mira_in_corso = false;
-		else {
-			float nostro[3] = { (float)mira_x, (float)mira_y, (float)mira_z };
-			nota("mira: ordine %.0f, DCS %.1f %.1f %.1f -> nostro %.1f %.1f %.1f", mira_n, punto[0], punto[1], punto[2], nostro[0], nostro[1], nostro[2]);
+		static Voce vn = { "B1BCMD_ARM_N", 0 };
+		static Voce vx[RINGE] = {}, vy[RINGE] = {}, vz[RINGE] = {}; static char nx[RINGE][16], ny[RINGE][16], nz[RINGE][16]; static bool pronti = false;
+		if (!pronti) { pronti = true; for (int k = 0; k < RINGE; k++) { std::snprintf(nx[k], 16, "B1BCMD_ARM_X%d", k); std::snprintf(ny[k], 16, "B1BCMD_ARM_Y%d", k); std::snprintf(nz[k], 16, "B1BCMD_ARM_Z%d", k); vx[k].nome = nx[k]; vy[k].nome = ny[k]; vz[k].nome = nz[k]; } }
+		double n = cab.leggi(vn.p, vn.nome, 0);
+		if (n < mira_ultimo_n - .5) mira_consumato = 0;      // l'avionica e' ripartita (ricarica missione): N e' tornato indietro, si riparte dalla prima
+		mira_ultimo_n = n;
+		if (mira_consumato < n - .5) {      // c'e' un bersaglio in coda non ancora consumato: lo prende questa bomba, in ordine di sgancio
+			int j = (int)(mira_consumato + .5) % RINGE;
+			double x = cab.leggi(vx[j].p, vx[j].nome, 0), y = cab.leggi(vy[j].p, vy[j].nome, 0), z = cab.leggi(vz[j].p, vz[j].nome, 0);
+			mira_consumato += 1;
+			float nostro[3] = { (float)x, (float)y, (float)z };
+			nota("mira: consumato %.0f di %.0f, DCS %.1f %.1f %.1f -> nostro %.1f %.1f %.1f", mira_consumato, n, punto[0], punto[1], punto[2], nostro[0], nostro[1], nostro[2]);
 			assegna_originale(arma, nostro); return;
 		}
 	}
@@ -119,11 +125,16 @@ static void aggancia_mira() {
 	VirtualProtect((void*)f, 32, vecchio, &vecchio); FlushInstructionCache(GetCurrentProcess(), (void*)f, 32); assegna_originale = (P_ASSEGNA)t;
 	nota("mira: aggancio assignTargetPoint %p", (void*)f);
 }
+static void fosforo() {      // visore notturno bianco o verde: avio/nvg.lua, nvg.h. Si aggancia solo la prima volta che qualcuno sceglie il bianco
+	static Voce v = { "B1BCMD_NVG_BIANCO", 0 }; static bool provato = false; if (!cab.pronta) return; bool si = cab.leggi(v.p, v.nome, 0) > .5;
+	if (si && !nvg::voce && !provato) { provato = true; const char* e = nvg::aggancia(GetModuleHandleA("PostEffects.dll")); nota("fosforo bianco: %s", e ? e : "agganciato"); }
+	nvg::bianco = si && nvg::voce;
+}
 static void scambia_cabina(double dt) {
 	cab.apri(); if (!cab.pronta) return; Comandi& c = A.c;
 	// barra della velocita' minima del PFD: volo livellato all'incidenza limite (1,0 alfa_s, tesi Gates tab. 1), con ali, flap e slat del momento
 	double alfa_max = A.limite_alfa() * RAD; Assetto minima = A.conf; minima.terra = false; double cl_max = std::max(.2, Aero::calcola(alfa_max, A.mach, minima, 999).cl), vmin = std::sqrt(2 * I.massa * G / (1.225 * S * cl_max));
-	double v[] = { A.conf.freccia, A.conf.slat, A.conf.flap, A.conf.aerofreno, A.stab / RAD, A.timone, A.trim_r, A.conf.carrello * ruote.sana(), c.barra_b, c.barra_r, c.pedali, I.massa, A.stallo_avviso ? 1. : 0., c.freccia, (double)c.flap, c.carrello_giu ? 1. : 0., A.alfa / RAD, A.ias / KT, 1, I.terra ? 1. : 0., A.nz, c.parcheggio ? 1. : 0., gamma_dcs, I.quota, A.mach, suolo, A.ias, A.beta / RAD, I.roll, I.becc, prua, pos_x, pos_z, vel.x, vel.y, vel.z, vento_mondo.x, vento_mondo.z, c.freno_sx, c.freno_dx, A.m[0].incendio ? 1. : 0., A.m[1].incendio ? 1. : 0., A.m[2].incendio ? 1. : 0., A.m[3].incendio ? 1. : 0., I.T - 273.15, I.p, alfa_max / RAD, vmin / KT };
+	double v[] = { A.conf.freccia, A.conf.slat, A.conf.flap, A.conf.aerofreno, A.stab / RAD, A.timone, A.trim_r, A.conf.carrello * ruote.sana(), c.barra_b, c.barra_r, c.pedali, I.massa, A.stallo_avviso ? 1. : 0., c.freccia, (double)c.flap, c.carrello_giu ? 1. : 0., A.alfa / RAD, A.ias / KT, 1, I.terra ? 1. : 0., A.nz, c.parcheggio ? 1. : 0., gamma_dcs, I.quota, A.mach, suolo, A.ias, A.beta / RAD, I.roll, I.becc, prua, pos_x, pos_z, vel.x, vel.y, vel.z, vento_mondo.x, vento_mondo.z, c.freno_sx, c.freno_dx, A.m[0].incendio ? 1. : 0., A.m[1].incendio ? 1. : 0., A.m[2].incendio ? 1. : 0., A.m[3].incendio ? 1. : 0., I.T - 273.15, I.p, alfa_max / RAD, vmin / KT, A.a_terra_auto && c.aerofreno < .02 ? 1. : 0. };      // GND_SPLR: aperti dall'automatismo, non dalla leva
 	for (int i = 0; i < (int)(sizeof v / sizeof *v); i++) cab.metti(DATI[i].p, DATI[i].nome, v[i]);
 	static const char* K[9] = { "N1","N2","EGT","FF","PB","MANETTA","OLIO","OLIOQ","UG" };
 	for (int e = 0; e < 4; e++) { Motore& m = A.m[e]; double w[9] = { m.n1_letto(), m.n2_letto(), m.egt_letta(), m.flusso, m.pb, m.manetta, m.olio, m.olio_quantita(), m.ugello }; for (int k = 0; k < 9; k++) { if (!MOT[e][k].nome) { std::snprintf(NOMI[e][k], 28, "B1BFM_%s%d", K[k], e + 1); MOT[e][k].nome = NOMI[e][k]; } cab.metti(MOT[e][k].p, MOT[e][k].nome, w[k]); } }
@@ -138,7 +149,7 @@ static void scambia_cabina(double dt) {
 	double w[31]; for (int i = 0; i < 31; i++) { w[i] = cab.leggi(IMP[i].p, IMP[i].nome, 0); if (!std::isfinite(w[i])) w[i] = 0; }
 	for (int e = 0; e < 4; e++) c.senza[e] = w[e] > .5; scarico = w[4] > .5;
 	int g = (int)w[5]; c.aug_b = !(g & 1); c.aug_r = !(g & 2); c.aug_y = !(g & 4); c.aug_sp = !(g & 8); c.smcs = !(g & 16); c.sis = (int)lim(w[6], 0, 2); trim_no = (int)w[7]; trim_bs = (int)lim(w[8], -1, 1);
-	c.ala_alt = (int)lim(w[9], 0, 2); c.cg_err = lim(w[10], -15, 15); c.tto = w[11] > .5; antiskid = w[12] < .5; freno_em = w[13] > .5; c.flap_fermi = w[14] > .5; if (w[15] > .5) c.aerofreno = 0; c.accensione = w[16] < .5; fari = (int)lim(w[17], 0, 2); c.antighiaccio = w[18] > .5;
+	c.ala_alt = (int)lim(w[9], 0, 2); c.cg_err = lim(w[10], -15, 15); c.tto = w[11] > .5; antiskid = w[12] < .5; freno_em = w[13] > .5; c.flap_fermi = w[14] > .5; c.af_chiusi = w[15] > .5; if (c.af_chiusi) c.aerofreno = 0; c.accensione = w[16] < .5; fari = (int)lim(w[17], 0, 2); c.antighiaccio = w[18] > .5;
 	int es = (int)w[19]; for (int e = 0; e < 4; e++) if ((es >> e & 1) && c.senza[e]) A.m[e].incendio = false;      // la scarica spegne solo a combustibile chiuso
 	if (w[26] != presa_prima) { presa_prima = w[26]; presa_aperta = w[26] > .5; } if (w[27] > .5) vano_aperto[0] = vano_aperto[1] = vano_aperto[2] = false; c.roll_lim = w[21] > .5; c.guad_fisso = w[22] > .5; c.lockup = w[23] > .5; c.margine = w[24] > .5; luci_pos = (float)lim(w[25], 0, 1); luci_nostre |= luci_pos > 0;
 	anticoll = w[28] > .5; luci_ar = (float)lim(w[29], 0, 1); luce_scivolo = (float)lim(w[30], 0, 1);
@@ -390,7 +401,7 @@ void ed_fm_simulate(double dt) {
 	{ static double tt = 0; tt += dt; if (tt >= 2) { tt = 0; nota("massa=%.0f carb=%.0f in_dcs=%.0f cg=%.3f %.3f %.3f I=%.4g %.4g %.4g serb=%.0f %.0f %.0f %.0f %.0f %.0f %.0f %.0f cgerr=%.2f", I.massa, A.carburante, carburante_in_dcs, I.cg.x, I.cg.y, I.cg.z, I.Ix, I.Iy, I.Iz, serb_in_dcs[0], serb_in_dcs[1], serb_in_dcs[2], serb_in_dcs[3], serb_in_dcs[4], serb_in_dcs[5], serb_in_dcs[6], serb_in_dcs[7], c.cg_err); nota("parti compr=%.3f %.3f %.3f ruote=%.1f %.1f vani=%.2f %.2f %.2f presa=%.2f ugelli=%.2f sterzo=%.0f", compressione[0], compressione[1], compressione[2], ruote.giri[0], ruote.giri[1], vano[0], vano[1], vano[2], presa, ugello[0], A.sterzata); } }
 #endif
 	muovi_parti(dt);
-	muovi_rifornimento(dt); giudica_danni(); muovi_esca(dt); muovi_origine(); muovi_squadra(dt); muovi_cavi(dt); mira_pod(dt); camera_pod(dt); muovi_laser(dt); segui_posto(dt); segui_radio(dt);
+	muovi_rifornimento(dt); giudica_danni(); muovi_esca(dt); muovi_origine(); muovi_squadra(dt); muovi_cavi(dt); mira_pod(dt); camera_pod(dt); muovi_laser(dt); segui_posto(dt); segui_radio(dt); fosforo();
 #ifdef PROVA
 	static double t = 0, pr = 0; t += dt; if (t >= pr) { pr = t + 1; nota("t=%.0f kt=%.0f M=%.2f h=%.0f alfa=%.1f beta=%.1f nz=%.2f becc=%.1f roll=%.1f w=%.1f %.1f %.1f man=%.2f T=%.0f D=%.0f fr=%.1f flap=%.2f slat=%.2f carr=%.2f af=%.2f stab=%.1f tim=%.1f massa=%.0f carb=%.0f terra=%d N=%.0f %.0f %.0f barra=%.2f %.2f %.2f", t, A.ias / KT, A.mach, I.h, A.alfa / RAD, A.beta / RAD, A.nz, I.becc / RAD, I.roll / RAD, I.w.x / RAD, I.w.y / RAD, I.w.z / RAD, c.manetta[0], A.spinta(), A.q * S * A.cd, A.conf.freccia, A.conf.flap, A.conf.slat, A.conf.carrello, A.conf.aerofreno, A.stab / RAD, A.timone, I.massa, A.carburante, I.terra, contatto[0], contatto[1], contatto[2], c.barra_b, c.barra_r, c.pedali); }
 #endif
@@ -524,7 +535,7 @@ void ed_fm_set_draw_args_v2(float* a, size_t n) {
 }
 double ed_fm_get_shake_amplitude() { return A.tremito; }
 void ed_fm_configure(const char*) {}
-void ed_fm_release() { lascia_laser(); esca_.azzera(); for (auto& b : esca_pub) for (float& f : b) f = 0; esca_tagli = 0; ar_kg = 0; ar_eta = 99; ar_stacco = ar_stacchi = 0; ar_no = false; squadra = {}; for (auto& b : terra_pub) for (float& f : b) f = 0; lascia_profilo(); pod::punta({}); pod::lascia(); carburante_in_dcs = 0; for (int i = 0; i < 8; i++) serb_q[i] = serb_in_dcs[i] = serb_x[i] = 0; guasto_comb = 0; nota("rilascio"); }
+void ed_fm_release() { nvg::lascia(); lascia_laser(); esca_.azzera(); for (auto& b : esca_pub) for (float& f : b) f = 0; esca_tagli = 0; ar_kg = 0; ar_eta = 99; ar_stacco = ar_stacchi = 0; ar_no = false; squadra = {}; for (auto& b : terra_pub) for (float& f : b) f = 0; lascia_profilo(); pod::punta({}); pod::lascia(); carburante_in_dcs = 0; for (int i = 0; i < 8; i++) serb_q[i] = serb_in_dcs[i] = serb_x[i] = 0; guasto_comb = 0; nota("rilascio"); }
 
 double ed_fm_get_param(unsigned k) {
 	if (k < 100) { double n = std::max(A.imp.apu[0].n, A.imp.apu[1].n); return k == ED_FM_ENGINE_0_RELATED_RPM || k == ED_FM_ENGINE_0_CORE_RELATED_RPM ? n : 0; }      // APU: per DCS e' il motore 0

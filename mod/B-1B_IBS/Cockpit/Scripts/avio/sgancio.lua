@@ -8,7 +8,7 @@ local M = {}
 M.INTERVALLO, M.LUCE = .25, 1.5
 M.GIRO = 1      -- secondi perche' il lanciatore rotante faccia un posto (45 gradi). STIMA: nessun dato pubblico
 M.LIBERE = { ["MK-82"] = true, ["MK-82AIR"] = true, ["MK-84"] = true, ["MK-84AIR"] = true, ["CBU-87"] = true, ["CBU-97"] = true }
-M.GUIDATE = { ["GBU-31"] = true, ["GBU-31V3"] = true, ["GBU-38"] = true, ["GBU-54"] = true, ["AGM-154A"] = true, ["AGM-154C"] = true }
+M.GUIDATE = { ["GBU-31"] = true, ["GBU-31V3"] = true, ["GBU-38"] = true, ["GBU-54"] = true, ["CBU-103"] = true, ["CBU-105"] = true, ["AGM-154A"] = true, ["AGM-154C"] = true }      -- CBU-103/105 (WCMD): finestra stretta attorno alla caduta balistica, vedi inviluppo.lua
 -- Limiti d'assetto (richiesti dall'utente, 27/12/2026): fuori da questi l'arma non parte, perche' puo' toccare l'aereo. SCELTA NOSTRA ricavata dalle prove di distacco in DCS (provato fino a 0,53 g e 46 gradi), non dati pubblicati.
 M.G_MIN, M.BANK, M.BANK_ALI = .5, 45, 20      -- g minimo; gradi di bank per le bombe; gradi per le AGM-154, che aprono le ali: a 46 gradi una e' passata a pochi decimetri dalla nostra
 M.ALI = { ["AGM-154A"] = true, ["AGM-154C"] = true }
@@ -20,7 +20,8 @@ M.DRAG = { ["MK-82"] = 0.95, ["MK-84"] = 0.95, ["CBU-87"] = 0.86, ["CBU-97"] = 0
 function M.drag(sigla) return (type(M.DRAG) == "table" and M.DRAG[sigla]) or M.DRAG_DEF end
 function M.collega(e, S, F, v, amb, ARM, STV)      -- STV = stive.lua
 	local s = { pwr = false, modo = nil, auto = false, auto_rilasciato = false, t_luce = 0, premuto = false, t = 0, n = 0, usciti = {}, tam = { 0, 0, 0 }, fermo = { 1, 1, 1 }, tolte = {}, visto = {}, carpet = { lung = 3000, az = 0, alt = 25000 / 3.28084, qty = 1, intervallo = 0, ultimo = "QTY" }, input = nil, buffer = "", run = 0, cue = "", mira = 0 }; local dice = ARM.dice      -- carpet: lung e intervallo in piedi; qty = bombe da sganciare; ultimo = QTY o INT (quale ha messo l'utente, l'altro e' calcolato)
-	local auto_chiave, piano = nil, nil      -- auto_chiave: arma/target gia' rilasciati in AUTO, si riarma quando cambia la chiave (inesportata, solo locale); piano: CARPET, voci dello stick e mira del passaggio in corso (solo locale)
+	local auto_chiave, piano = nil, nil      -- auto_chiave: arma/target gia' rilasciati in AUTO dalla stiva a display; piano: CARPET, voci dello stick e mira del passaggio in corso (solo locali)
+		local auto_t2, auto_ril2, auto_ch2 = { 0, 0, 0 }, { false, false, false }, {}      -- AUTO CCRP cross-bay: stato per stiva delle ALTRE stive (non a display), ognuna sgancia le sue guidate in LAR per conto suo
 	function s.armato() return s.pwr and v(1634) > .5 end
 	F[1628] = function(x) if x > .5 then s.pwr = not s.pwr; s.premuto = false; dice("WPN PWR " .. (s.pwr and "ON" or "OFF")) end end
 	local function posa(a, x) if e.arg[a] then e.muovi(e.arg[a], x) end end
@@ -106,6 +107,9 @@ function M.collega(e, S, F, v, amb, ARM, STV)      -- STV = stive.lua
 		for _, p in ipairs(posti) do if p.s == tipo and not s.usciti[p.staz] then if v and p.staz == v.staz then return p, tipo end; primo = primo or p; if v and p.staz > v.staz then dopo = dopo or p end end end
 		return dopo or primo, tipo
 	end
+	function s.testa(i, p)                  -- PROVA 19 stazioni: la prima ancora a bordo dello stesso tipo di p, quella che DCS lascia davvero
+		local q = (amb.stive() or {})[i]; if not p or not p.reale then return p end; for _, x in ipairs(q and q.posti or {}) do if x.reale == p.reale and not s.usciti[x.staz] then return x end end; return p
+	end
 	local function obiettivo()                    -- punto da colpire con la prossima bomba: in CARPET la mira spostata lungo l'azimut secondo quante bombe dello stick sono gia' partite
 		if s.modo ~= "CARPET" then return ARM.scelto() end
 		local q = ARM.carpet; if not q then return nil end
@@ -114,13 +118,13 @@ function M.collega(e, S, F, v, amb, ARM, STV)      -- STV = stive.lua
 		local d = s.run * s.carpet.intervallo / 3.28084; local a = s.carpet.az * math.pi / 180      -- intervallo in piedi -> metri; ogni bomba un intervallo piu' avanti lungo l'azimut
 		return { n = q.n, x = q.x + d * math.cos(a), z = q.z + d * math.sin(a), alt = q.alt, fonte = q.fonte }
 	end
-	local function prossima_guidata()       -- arma successiva della stiva scelta, il suo bersaglio e la sua stazione
-		local i = ARM.stiva; local l = amb.stive(); local g = l and l[i]; if not g or not g.s then return end
+	local function prossima_guidata(i)      -- arma guidata successiva di una stiva (predefinita quella scelta), il suo bersaglio e la sua stazione
+		i = i or ARM.stiva; local l = amb.stive(); local g = l and l[i]; if not g or not g.s then return end
 		if g.posti then local p, tipo = s.prossima(i, g.posti); if p then return i, p, tipo, ARM.bersaglio(i, p.staz), p.staz end
-		elseif M.GUIDATE[g.s] then return i, nil, g.s, ARM.scelto(), i end
+		elseif M.GUIDATE[g.s] and i == ARM.stiva then return i, nil, g.s, ARM.scelto(), i end      -- stiva intera guidata: il bersaglio e' quello scelto, vale solo per la stiva a display
 	end
-	function s.lar()                        -- LAR dell'arma guidata successiva: ok = dentro l'inviluppo e dentro l'angolo fuori asse
-		local i, p, tipo, q, staz = prossima_guidata(); if not i or not M.GUIDATE[tipo] or not q or not q.x then return nil end
+	function s.lar(stiva)                   -- LAR dell'arma guidata successiva (di una stiva, predefinita quella scelta): ok = dentro l'inviluppo e dentro l'angolo fuori asse
+		local i, p, tipo, q, staz = prossima_guidata(stiva); if not i or not M.GUIDATE[tipo] or not q or not q.x then return nil end
 		local dx, dz = q.x - S.x, q.z - S.z; local dist = math.sqrt(dx * dx + dz * dz); local h = math.max(0, (S.alt or 0) - (q.alt or 0)); local gs = S.gs or 0
 		local rmin, rmax, ang = amb.inviluppo(tipo, h, gs); ang = ang or 45; local trk = S.trk or S.hdg or 0
 		local off = (math.atan2(dz, dx) - trk + math.pi) % (2 * math.pi) - math.pi
@@ -165,11 +169,11 @@ function M.collega(e, S, F, v, amb, ARM, STV)      -- STV = stive.lua
 	function s.limite(sigla)                       -- assetto non adatto al distacco: motivo, o nil
 		if S.terra then return nil elseif S.nz and S.nz < M.G_MIN then return S.nz < 0 and "NEGATIVE G" or "LOW G" elseif S.roll and math.abs(math.deg(S.roll)) > (M.ALI[sigla] and M.BANK_ALI or M.BANK) then return "BANK ANGLE" end; return nil
 	end
-	function s.impedimento()                       -- primo motivo per cui non si puo' sganciare, nil = tutto pronto; secondo valore: stazione da usare
+	function s.impedimento(ab)                     -- primo motivo per cui non si puo' sganciare (dalla stiva ab, predefinita quella a display), nil = tutto pronto; secondo valore: stazione da usare
 		local l = amb.stive() or {}
 		local i, g, p, tipo, sigla, staz, e_, disp
 		if s.modo == "CARPET" then disp = disp_carpet(); e_ = disp[1]; if e_ then i, staz, sigla = e_.i, e_.staz, e_.tipo end; g = i and l[i]
-		else i = ARM.stiva; g = l[i]; if g and g.posti then p, tipo = s.prossima(i, g.posti) end; sigla = g and (g.posti and tipo or g.s); staz = p and p.staz or i end
+		else i = ab or ARM.stiva; g = l[i]; if g and g.posti then p, tipo = s.prossima(i, g.posti) end; sigla = g and (g.posti and tipo or g.s); staz = p and p.staz or i end
 		if not s.corrente then return "NO POWER" elseif not s.pwr then return "WPN PWR OFF" elseif v(1634) <= .5 then return "CONV SAFE" elseif amb.consenso and not amb.consenso() then return "PSP WEAPONS SAFE" elseif not s.modo then return "NO MODE" elseif S.terra then return "ON GROUND"
 		elseif s.modo == "CARPET" and not e_ then return "NO BOMBS"
 		elseif s.modo ~= "CARPET" and (not g or not g.s or g.n - (not g.posti and s.tolte[i] and s.tolte[i].n or 0) < 1) then return "BAY EMPTY"
@@ -178,10 +182,14 @@ function M.collega(e, S, F, v, amb, ARM, STV)      -- STV = stive.lua
 		elseif e.est(amb.portelli[i]) < .99 then return "BAY DOOR NOT OPEN" end
 		local lim = s.limite(sigla); if lim then return lim, nil, true end
 		if s.modo == "CARPET" then if not ARM.carpet then return "NO TGT" end; if #disp < (s.carpet.qty or 1) - s.run then return "NOT ENOUGH" end; if math.abs(S.alt * 3.28084 - s.carpet.alt * 3.28084) > 500 then return "ALTITUDE CHECK" end
-		elseif s.modo == "CCRP" then if not ARM.scelto() then return "NO TGT" end end
+		elseif s.modo == "CCRP" then
+			if ab then if g and g.posti and p and not ARM.bersaglio(i, p.staz) then return "NO TGT" end      -- stiva non a display: conta il bersaglio della sua prossima arma, non quello scelto a display
+			elseif not ARM.scelto() then return "NO TGT" end
+		end
 		return nil, staz
 	end
 	-- Lanciatore rotante: gira finche' la prossima arma e' in basso, e solo allora sgancia. A carico cambiato e' gia' al posto giusto; poi si muove solo con corrente e WPN PWR.
+	s.pros, s.ang = {}, {}
 	function s.gira(dt)
 		local l = amb.stive() or {}; local stick = s.modo == "CARPET" and disp_carpet() or nil
 		for i = 1, 3 do
@@ -190,25 +198,40 @@ function M.collega(e, S, F, v, amb, ARM, STV)      -- STV = stive.lua
 			local nuovo = not w or w.sis ~= (g and g.sis) or n > w.n; if nuovo then s.tolte[i] = nil end; s.visto[i] = { sis = g and g.sis, n = n }
 			local p; if g and g.posti then      -- CARPET: la prossima bomba dello stick in questa stiva (se c'e'); altrimenti l'arma scelta sulla pagina WPN
 				if stick then for _, e in ipairs(stick) do if e.i == i then p = { s = e.tipo, staz = e.staz, k = e.kfis }; break end end end
-				if not p and i == ARM.stiva then p = s.prossima(i, g.posti) end
+				if not p then
+					if i == ARM.stiva then p = s.prossima(i, g.posti)      -- stiva a display: sempre, di qualunque tipo
+					elseif s.auto and s.modo == "CCRP" then local pp, tt = s.prossima(i, g.posti); if tt and M.GUIDATE[tt] then p = pp end end      -- AUTO CCRP: anche le altre stive portano in basso la loro prossima guidata, cosi' possono sganciare senza cambiare la stiva a display
+				end
 			end
+			p = s.testa(i, p)
 			local a = STV.giro(g, n - (s.tolte[i] and s.tolte[i].n or 0), p); if not a and nuovo then a = STV.giro(g, n, g.posti and g.posti[1]) or 0 end
+			s.pros[i], s.ang[i] = p, a      -- per la pagina SMS: arma attesa in basso e angolo a cui deve fermarsi il tamburo (nil = resta com'e')
 			if a then local d = (a - s.tam[i] + .5) % 1 - .5; local passo = dt / M.GIRO / 8
 				if nuovo or (g and g.sis) ~= "MPRL" then s.tam[i] = a; s.fermo[i] = 1 elseif math.abs(d) < 1e-6 then s.fermo[i] = s.fermo[i] + dt
 				else s.fermo[i] = 0; if s.corrente and s.pwr then s.tam[i] = math.abs(d) <= passo and a or (s.tam[i] + (d > 0 and passo or -passo)) % 1 end end end
 		end
 	end
 	function s.allineato(i) return s.fermo[i] >= .1 end      -- fermo da un attimo: DCS deve aver gia' mosso il modello
-	local function uno()
-		local no, staz = s.impedimento(); if no then s.premuto = false; dice("NO REL: " .. no); return false end
+	local function uno(ab)      -- ab: stiva da cui sganciare in AUTO cross-bay; nil = stiva a display (MAN, manuale, CARPET, AUTO della stiva a display)
+		local no, staz = s.impedimento(ab); if no then if not ab then s.premuto = false; dice("NO REL: " .. no) end; return false end      -- stiva non a display: niente messaggi, ci riprova da sola
 		local e_ = s.modo == "CARPET" and disp_carpet()[1] or nil
 		local baia = e_ and e_.i or baia_di(staz)
-		if not s.allineato(baia) then s.t = M.INTERVALLO; dice "LCHR ROTATING"; return false end      -- tenendo premuto aspetta, un tocco no
+		if not s.allineato(baia) then if not ab then s.t = M.INTERVALLO; dice "LCHR ROTATING" end; return false end      -- tenendo premuto aspetta, un tocco no
 		local qg
-		if s.modo == "CCRP" then local ig, ip, itg, iq = prossima_guidata(); if ig and ig == ARM.stiva and itg and M.GUIDATE[itg] and (not ip or ip.staz == staz) then qg = iq; s.mira = .5 end end      -- bersaglio solo per l'arma guidata che parte ora
-		if staz > 3 then s.usciti[staz] = 2 else local c = s.tolte[staz] or { n = 0 }; c.n, c.t = c.n + 1, 2; s.tolte[staz] = c end; s.t = 0; s.fermo[baia] = 0; e.sgancia(staz, qg); s.n = s.n + 1; s.t_luce = M.LUCE
+		if s.modo == "CCRP" then local ig, ip, itg, iq = prossima_guidata(ab); if ig and itg and M.GUIDATE[itg] and (not ip or ip.staz == staz) then qg = iq; s.mira = .5 end end      -- bersaglio solo per l'arma guidata che parte ora
+		local vero = staz; if staz > 3 then for _, x in ipairs((amb.stive() or {})[baia].posti or {}) do if x.staz == staz then local h = s.testa(baia, x); if h ~= x then ARM.scala(baia, h, x) end; staz, vero = h.staz, h.reale or h.staz; break end end end
+		if staz > 3 then s.usciti[staz] = 2 else local c = s.tolte[staz] or { n = 0 }; c.n, c.t = c.n + 1, 2; s.tolte[staz] = c end; if not ab then s.t = 0 end; s.fermo[baia] = 0; e.sgancia(vero, qg); s.n = s.n + 1; s.t_luce = M.LUCE
 		if e_ then s.run = s.run + 1 end      -- CARPET: la bomba e' partita; esce da disp_carpet grazie a s.usciti/s.tolte finche' le stive non si rileggono
 		dice("RELEASE " .. s.n); return true
+	end
+	local function auto_guidata(i, dt)      -- AUTO CCRP: la stiva i (non a display) sgancia la sua prossima guidata quando e' in LAR, allineata e senza impedimenti; stato (timer, latch, chiave) per stiva
+		local l = s.lar(i)
+		if not l or not l.ok then auto_ril2[i], auto_t2[i], auto_ch2[i] = false, 0, nil; return end
+		local ch = l.staz .. "/" .. tostring(l.q and l.q.n or "")      -- arma/bersaglio gia' rilasciati: la chiave cambia quando avanza la stazione
+		if ch ~= auto_ch2[i] then auto_ch2[i], auto_ril2[i], auto_t2[i] = ch, false, 0 end
+		if auto_ril2[i] then return end
+		if s.impedimento(i) or not s.allineato(i) then auto_t2[i] = 0      -- consensi o lanciatore non pronti: aspetta, senza messaggi
+		else auto_t2[i] = (auto_t2[i] or 0) + dt; if auto_t2[i] >= .08 and uno(i) then auto_ril2[i] = true end end
 	end
 	function s.pulsante(x) local giu = x > .5; if giu and not s.premuto then local p = ARM.posto(ARM.stiva); s.tipo = p and p.s; s.premuto = true; if s.modo == "MAN" then uno() end elseif not giu then s.premuto = false end end
 	function s.passo(dt, corrente)
@@ -247,6 +270,7 @@ function M.collega(e, S, F, v, amb, ARM, STV)      -- STV = stive.lua
 				if s.impedimento() or not s.allineato(s.baia()) then s.t = 0      -- consensi o lanciatore non pronti: niente messaggi a raffica, si aspetta
 				else s.t = s.t + dt; if s.t >= .08 and uno() then s.auto_rilasciato = true end end
 			end
+			if s.modo == "CCRP" then for i = 1, 3 do if i ~= ARM.stiva then auto_guidata(i, dt) end end end      -- AUTO cross-bay: sgancia le guidate in LAR anche dalle altre stive, senza cambiare la stiva a display (richiesta dell'utente 02/01/2027)
 		else s.auto_rilasciato = false end
 	end
 	-- tasti: accendono e armano muovendo i comandi della cabina

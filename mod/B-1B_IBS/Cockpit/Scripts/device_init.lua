@@ -19,6 +19,7 @@ creators[devices.FREQ_MISSIONE] = { "avUHF_ARC_164", LockOn_Options.script_path 
 creators[devices.INTERFONO] = { "avIntercom", LockOn_Options.script_path .. "radio/interfono.lua", { devices.UHF, devices.VHF, devices.FM, devices.UHF2, devices.ELETTRICO } }
 -- avVHF_ARC_186 ignora set_frequency (provato in DCS): avDefaultLuaRadio accetta da 30 a 400 MHz
 creators[devices.VHF] = { "avDefaultLuaRadio", LockOn_Options.script_path .. "radio/vhf.lua", { devices.INTERFONO, devices.ELETTRICO } }
+creators[devices.NVG] = { "avNightVisionGoggles" }      -- immagine del visore notturno: la disegna DCS, anche in VR (un'immagine per occhio). Lo comanda avio/nvg.lua: 3001 guadagno, 3002 acceso o spento
 creators[devices.FM] = { "avDefaultLuaRadio", LockOn_Options.script_path .. "radio/fm.lua", { devices.INTERFONO, devices.ELETTRICO } }
 
 indicators = {}
@@ -36,4 +37,5 @@ end
 for i = 1, 6 do local n = "LAV_" .. i; indicators[#indicators + 1] = { "ccIndicator", LockOn_Options.script_path .. "avio/ind_" .. n .. ".lua", nil, { { "PTR-" .. n .. "-CENTER", "PTR-" .. n .. "-DOWN", "PTR-" .. n .. "-RIGHT" } } } end
 indicators[#indicators + 1] = { "ccIndicator", LockOn_Options.script_path .. "avio/ind_LAV_0.lua", nil }
 indicators[#indicators + 1] = { "ccIndicator", LockOn_Options.script_path .. "avio/ind_LOOK.lua", nil }      -- personalizzazione dell'equipaggio (avio/pagina_aspetto.lua)
+indicators[#indicators + 1] = { "ccIndicator", LockOn_Options.script_path .. "avio/ind_nvg.lua", nil }      -- oculari scuri del visore notturno mentre scende o da spento
 indicators[#indicators + 1] = { "ccIndicator", LockOn_Options.script_path .. "avio/ind_visiera.lua", nil }      -- visiera del casco abbassata: velo scuro su tutta la vista

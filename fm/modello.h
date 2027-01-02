@@ -67,7 +67,7 @@ struct Comandi {
 	double manetta[4] = { 0, 0, 0, 0 };
 	int trim_b = 0, trim_r = 0, trim_i = 0;               // pulsanti di trim: +1 muso su, ala destra giu', muso a destra
 	bool carrello_giu = true; int flap = 0;               // 0 retratti, 1 solo slat, 2 meta', 3 tutti
-	double freccia = 25; double aerofreno = 0;
+	double freccia = 25; double aerofreno = 0; bool af_chiusi = false;      // af_chiusi: SPD BRK su EMERG RETRACT
 	double freno_sx = 0, freno_dx = 0; bool parcheggio = false, sterzo_taxi = false, sterzo = true;
 	// interruttori FLT CONTR PWR e simili
 	bool aug_b = true, aug_r = true, aug_y = true, aug_sp = true, smcs = true; int sis = 0;       // sis: 0 SEF, 1 SIS, 2 spento
@@ -119,6 +119,10 @@ struct Aereo {
 	}
 	double spinta() const { double t = 0; for (auto& e : m) t += e.spinta; return t; }
 
+	// Ground spoiler automatici (richiesta dell'utente, logica nostra (s)): peso sulle ruote e quattro manette al minimo. Basta una manetta avanti, o EMERG RETRACT, per richiuderli.
+	// La manetta vale 0 sotto .03 (un asse vero a riposo non da' mai zero esatto) e torna "avanti" sopra .06, cosi' non sbattono sulla soglia.
+	bool a_terra_auto = false;
+	void ground_spoiler(const Ingresso& in) { double mx = 0; for (double x : c.manetta) mx = std::max(mx, x); a_terra_auto = in.terra && !c.af_chiusi && !ap.at && mx < (a_terra_auto ? .06 : .03); }
 	void sistemi(double dt, const Ingresso& in) {
 		// carrello (s: 10 s), slat 5 s poi flap 20 s, ali 1 grado/s [G fig. B-3], blocchi: flap solo fino a 20 gradi, carrello solo fino a 35 [G app. B]
 		// ogni movimento va alla velocita' che la pressione consente e consuma olio: fo = impianti 1+4, de = impianti 2+3
@@ -134,7 +138,7 @@ struct Aereo {
 		if (c.carrello_giu || conf.carrello > 0.01) fr = std::min(fr, std::max(35.0, conf.freccia));
 		c.freccia = fr;                                                                          // i blocchi agiscono sulla leva
 		conf.freccia = verso(conf.freccia, fr, dt * fo);
-		double af = lim(c.aerofreno, 0, 1); conf.aerofreno = fo > .02 ? verso(conf.aerofreno, af, dt / 2.4 * fo) : verso(conf.aerofreno, 0, dt / 8 * lim(q / 8000, 0, 1)); conf.terra = in.terra;      // senza pressione l'aria li richiude
+		ground_spoiler(in); double af = c.af_chiusi ? 0 : a_terra_auto ? 1 : lim(c.aerofreno, 0, 1); conf.aerofreno = fo > .02 ? verso(conf.aerofreno, af, dt / 2.4 * fo) : verso(conf.aerofreno, 0, dt / 8 * lim(q / 8000, 0, 1)); conf.terra = in.terra;      // senza pressione l'aria li richiude
 		imp.usa_fuori(attrito(p.freccia, conf.freccia, dt, 52.5, 26) + attrito(p.flap, conf.flap, dt, 1, 8) + attrito(p.slat, conf.slat, dt, 1, 2.5) + attrito(p.aerofreno, conf.aerofreno, dt, 1, 1.2)); imp.usa_dentro(attrito(p.carrello, conf.carrello, dt, 1, 8) * (de > .02));
 	}
 	void afcs(double dt, const Ingresso& in, double cla) {

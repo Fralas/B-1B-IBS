@@ -34,7 +34,7 @@ local STIVE, stazioni = dofile(current_mod_path .. "/Cockpit/Scripts/avio/stive.
 for i, s in ipairs(STIVE.STIVE) do stazioni[i] = pylon(i, 2, s.x, s.y, 0, { connector = "TAMBURO_" .. i, use_full_connector_position = true, DisplayName = s.n }, STIVE.ammessi(i)) end
 
 -- un posto = una stazione (5-88), per mescolare oggetti nella stessa stiva dalla schermata di carico
-for i, s in ipairs(STIVE.STIVE) do for k = 1, STIVE.POSTI do local l = STIVE.del_posto(i, k); if #l > 0 then local n = STIVE.stazione(i, k); stazioni[n] = pylon(n, 2, s.x, s.y, 0, { connector = "TAMBURO_" .. i, use_full_connector_position = true, DisplayName = s.n .. " " .. k }, l) end end end
+for i, s in ipairs(STIVE.STIVE) do for g = 1, STIVE.GRUPPI do local n = STIVE.reale(i, g); stazioni[n] = pylon(n, 2, s.x, s.y, 0, { connector = "TAMBURO_" .. i, use_full_connector_position = true, DisplayName = s.n .. " " .. g }, STIVE.ammessi_gruppo(i, g)) end end      -- PROVA 19 stazioni
 
 -- pod di puntamento: carico esterno, dichiarato in atp_carico.lua
 local POD = STIVE.POD; stazioni[POD.staz] = pylon(POD.staz, 0, POD.x, POD.y, POD.z, { connector = "ATTACCO_ATP", use_full_connector_position = true, DisplayName = POD.n }, { { CLSID = POD.id } })
@@ -74,7 +74,7 @@ add_aircraft {
 	length = 44.5, height = 10.36, wing_span = 41.7, wing_area = 181, wing_type = 1, flaps_maneuver = 0.5,
 	wing_tip_pos = { -3.6, -0.8, 20.8 },
 	thrust_sum_max = 31560, thrust_sum_ab = 55840, engines_count = 4,
-	stores_number = 4 + 3 * STIVE.POSTI, tanker_type = 1, is_tanker = false, brakeshute_name = 0,
+	stores_number = STIVE.STAZIONI, tanker_type = 1, is_tanker = false, brakeshute_name = 0,
 	air_refuel_receptacle_pos = { 20.06, 0.985, 0 },      -- centro della valvola nel modello esterno (RC in blender/esterno_presa.py)
 
 	nose_gear_pos = { 15.99, -3.6, 0 },  nose_gear_wheel_diameter = 0.82, nose_gear_amortizer_direct_stroke = 0, nose_gear_amortizer_reversal_stroke = 0, nose_gear_amortizer_normal_weight_stroke = 0,

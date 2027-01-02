@@ -9,8 +9,8 @@ for _, q in pairs(COL) do for i = 1, 3 do q[i] = math.floor(255 * (q[i] / 255) ^
 -- Texture nostre (strumenti/schermi_tex.py): carattere a tratto 128x256 per lettera con una cella vuota fra l'una e l'altra (altrimenti da lontano si vedono i bordi vicini), linea dal bordo morbido, macchia per il rilievo, riflessi
 local IMG = LockOn_Options.script_path .. "avio/scr_"
 local mat, fnt = {}, {}
-local NERI, FONDI = { nero = true, blu = true, marrone = true, mare = true, terra = true, viola = true, scuro = true }, {}      -- colori dei fondi pieni: il basculante SYM non li tocca
-function M_(c, a, img) local k = c .. (a or 255) .. (img or ""); if not mat[k] then local q = COL[c]; mat[k] = MakeMaterial(img and IMG .. img .. ".dds" or nil, { q[1], q[2], q[3], a or 255 }); if NERI[c] then FONDI[mat[k] or 0] = true end end; return mat[k] end
+local NERI, FONDI = { nero = true, blu = true, marrone = true, mare = true, terra = true, viola = true, scuro = true }, {}; local BUIO = {}      -- colori dei fondi pieni: il basculante SYM non li tocca
+function M_(c, a, img) local k = c .. (a or 255) .. (img or ""); if not mat[k] then local q = COL[c]; mat[k] = MakeMaterial(img and IMG .. img .. ".dds" or nil, { q[1], q[2], q[3], a or 255 }); if NERI[c] then FONDI[mat[k] or 0] = true end; if c == "nero" then BUIO[mat[k] or 0] = true end end; return mat[k] end
 local LET = {}; for i = 1, 192 do LET[i] = { i % 2 == 1 and 32 + (i - 1) / 2 or 0, 128, 256 } end; LET[189] = { 126, 1, 256 }      -- la tilde non ha larghezza: serve solo a tenere come testo le cifre
 function F_(c, alone) local k = c .. (alone or ""); if not fnt[k] then local q = COL[c]; fnt[k] = MakeFont({ texture = IMG .. (alone or "font") .. ".dds", size = { 16, 16 }, resolution = { 2048, 4096 }, default = { 128, 256 }, chars = LET }, { q[1], q[2], q[3], 255 }) end; return fnt[k] end
 function FOGLIO(c, f) local k = c .. f; if not mat[k] then local q = COL[c]; mat[k] = MakeMaterial(LockOn_Options.script_path .. "avio/mappe/" .. f .. ".dds", { q[1], q[2], q[3], 255 }) end; return mat[k] end      -- foglio di mappa (mappe.lua)
@@ -26,7 +26,7 @@ local function agg(e, o, liv)
 	for _, c in ipairs(o.se or {}) do C[#C + 1] = { "parameter_in_range", par(c[1]), c[2], c[3] } end
 	if o.testo then C[#C + 1] = { "text_using_parameter", par(o.testo), 0 } end
 	-- luminosita' dello schermo. Schermi anteriori (avio/regola.lua): ZONA = pagina superiore "S" o inferiore "I", poi S = simbologia o F = fondi pieni e immagini
-	local op = o.op or LUMINOSITA and not o.invisibile and o.nome ~= "fondo" and (ZONA and LUMINOSITA .. "_" .. ZONA .. (o.fondo and "F" or "S") or LUMINOSITA)
+	local op = o.op or LUMINOSITA and not o.buio and not o.invisibile and o.nome ~= "fondo" and (ZONA and LUMINOSITA .. "_" .. ZONA .. (o.fondo and "F" or "S") or LUMINOSITA)
 	if op then C[#C + 1] = { "opacity_using_parameter", par(op) } end
 	if o.x then C[#C + 1] = { "move_left_right_using_parameter", par(o.x), (o.gx or 1) * U } end
 	if o.y then C[#C + 1] = { "move_up_down_using_parameter", par(o.y), (o.gy or 1) * U } end
@@ -40,7 +40,7 @@ end
 aggiungi = agg
 function opz(o, t) local r = {}; for k, v in pairs(o or {}) do r[k] = v end; for k, v in pairs(t or {}) do r[k] = v end; return r end
 function poli(v, m, o)                         -- poligono convesso, vertici in senso orario; o.simbolo = parte di un simbolo anche se nero
-	if ZONA and FONDI[m] and not (o and o.simbolo) then o = opz(o, { fondo = true }) end
+	if ZONA and FONDI[m] and not (o and o.simbolo) then o = opz(o, { fondo = true, buio = BUIO[m] }) end      -- buio: i riquadri neri coprono sempre, altrimenti col CON alto si vede attraverso
 	local e = CreateElement "ceMeshPoly"; local V, I = {}, {}; for i, q in ipairs(v) do V[i] = { q[1] * U, q[2] * U }; if i > 2 then I[#I + 1] = 0; I[#I + 1] = i - 2; I[#I + 1] = i - 1 end end
 	e.primitivetype, e.vertices, e.indices, e.material = "triangles", V, I, m; o = o or {}; e.init_pos = { (o.px or 0) * U, (o.py or 0) * U, 0 }; return agg(e, o)
 end
@@ -90,11 +90,11 @@ function fondo(w, h) return rett(0, 0, w, h, M_ "nero", { nome = "fondo", taglio
 function maschera(x, y, w, h, o) return rett(x, y, w, h, M_ "nero", opz(o, { taglio = h_clip_relations.INCREASE_IF_LEVEL, invisibile = true })) end      -- dentro la maschera il livello e' LIV+1, e conta il livello esatto
 function fine_maschera(x, y, w, h, o) return rett(x, y, w, h, M_ "nero", opz(o, { taglio = h_clip_relations.DECREASE_IF_LEVEL, liv = LIV + 1, invisibile = true })) end
 
--- Veli di BRT e CON degli schermi anteriori, sopra tutta la pagina: grigio = contrasto sotto il normale, luce sommata = luminosita' sopra il normale. zone = { S = { {x1, y1, x2, y2}, ... }, I = ... }
+-- Veli di BRT e CON degli schermi anteriori, sopra tutta la pagina: grigio = contrasto sotto il normale, luce sommata = luminosita' sopra il normale, nero (per ultimo) = luminosita' sotto il normale. zone = { S = { {x1, y1, x2, y2}, ... }, I = ... }
 function veli(f, zone)
 	local s = LUMINOSITA:sub(5) .. "_"
 	for _, z in ipairs { "S", "I" } do for _, q in ipairs(zone[z]) do local x, y, w, h = (q[1] + q[3]) / 2, (q[2] + q[4]) / 2, q[3] - q[1], q[4] - q[2]
-		rett(x, y, w, h, M_ "grigio", { p = f, op = "VEL_" .. s .. z }); luce(x, y, w, h, "grigio", { p = f, op = "ALZ_" .. s .. z }) end end
+		rett(x, y, w, h, M_ "grigio", { p = f, op = "VEL_" .. s .. z }); luce(x, y, w, h, "grigio", { p = f, op = "ALZ_" .. s .. z }); rett(x, y, w, h, M_ "nero", { p = f, op = "NER_" .. s .. z }) end end
 end
 -- Vetro dello schermo: velo fermo sui bordi, sagoma dei vetri della cabina che scorre con l'assetto, bagliore del sole. Sta sopra a tutto e non segue il BRT
 function vetro(w, h, f, q)      -- q = quota del riflesso, 1 se manca

@@ -10,7 +10,7 @@ O.STILI = {
 	{ { tinta = { 118, 104, 82 }, contrasto = 2.6, velo = 30, grana = 42, righe = 80, bordi = 120, fuoco = .028 }, { tinta = { 118, 118, 118 }, contrasto = 2.6, velo = 14, grana = 50, righe = 80, bordi = 120, fuoco = .031 } } }
 O.STILE, O.VIDEO_PROVA = 3, false      -- VIDEO_PROVA: disegna tutti gli stili, scelti da TP_VAR (solo per autoprova_video.lua)
 O.FUOCO = { MAX = .045, CALO = 2.4, GIRO = .35 }      -- autofocus (scelta nostra): raggio massimo in pollici, spegnimento al secondo, secondi fra un passaggio a fuoco e l'altro
-O.N_WP, O.N_MK, O.N_OG, O.N_MT, O.N_RT, O.N_RB, O.N_RL = 8, 6, 24, 8, 16, 8, 8; O.N_RW, O.N_RK = 8, 6; O.N_VOCI, O.N_RIC = 8, 17      -- righe del menu dei punti
+O.N_WP, O.N_MK, O.N_OG, O.N_MT, O.N_RT, O.N_RB, O.N_RL = 8, 6, 24, 8, 16, 8, 8; O.N_RW, O.N_RK = 8, 6; O.N_VOCI, O.N_RIC, O.N_SMS, O.N_TIPI = 8, 17, 28, 6      -- righe del menu dei punti
 local IKB = { "1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "CLR", "LIST", "BKSP", "ENTR", "SU", "GIU", "SX", "DX" }      -- argomenti 1931-1949; le lettere A-Z sono 1950-1975, Enter 1976, Del 1977
 -- scritte accanto ai tasti dello schermo alto: scelta nostra, tranne FWD, INTMD, AFT, WPN, TGT POD, MAP e X HAIR (pannelli). Numeri: 1-9 sopra, 10-18 sotto, 19-26 sinistra, 27-34 destra
 O.TASTI = {
@@ -20,18 +20,19 @@ O.TASTI = {
 }
 -- la stessa pagina WPN sugli altri due schermi: quello basso dell'OSO (28 tasti: 1-8 sopra, 9-16 sotto, 17-22 sinistra, 23-28 destra) e quello grande al centro (34 tasti, disposti come lo schermo alto)
 O.BASSO = { [1] = "ALL", [2] = "CLR", [3] = "COORD", [4] = "LL/MGRS", [5] = "POD PNT", [6] = "X HAIR", [9] = "LEN", [10] = "AZ", [11] = "ALT", [12] = "QTY", [13] = "INT", [14] = "CANCEL", [20] = "A-", [21] = "A+", [23] = "WPT", [24] = "MARK", [25] = "L-", [26] = "L+", [27] = "ASSIGN" }
-O.PAG_BASSO, O.PAG_CENTRO = { [15] = "TABLE", [16] = "WPN" }, { [17] = "LIST", [18] = "WPN" }
+O.PAG_BASSO, O.PAG_CENTRO = { [15] = "SMS", [16] = "WPN" }, { [17] = "LIST", [18] = "WPN" }      -- schermo basso OSO: SMS (Stores Management System, le 3 stive coi lanciatori), piu' WPN; schermo centrale: LIST e WPN
 	function O.testi()
 	local t = {}; local function a(p, s) for q in s:gmatch "%S+" do t[#t + 1] = p .. q end end; local function n(p, k, d) for i = 1, k do t[#t + 1] = p .. i .. (d or "") end end
 	for i = 1, 3 do a("WP_B" .. i, "S Q P D") end; a("WP_", "PODS CON LT AT DN DC DE DB MSG IN RQ RSI RNO CFG STK E1 E2 E3 N1 N2 N3 ERR"); for i = 1, 8 do a("WP_A" .. i, "N T C E"); a("WP_L" .. i, "T C") end
+	a("SM_", "CON OK NO"); for i = 1, 3 do a("SM_" .. i, "S N E X T1 T2 T3 T4 T5 T6 Q1 Q2 Q3 Q4 Q5 Q6"); n("SM_" .. i .. "_", O.N_SMS, "L") end      -- pagina SMS
 	a("TP_", "SENS POL FOV MODO LAS PTR COD LA LO EL RNG BRG ACQ VT MSG STBY MTN E1 E2 E3 N1 N2 N3 ERR OT"); n("TP_W", O.N_WP, "_T"); n("TP_K", O.N_MK, "_T"); n("TP_MT", O.N_MT, "_T"); for i = 1, O.N_VOCI do a("TP_V" .. i, "T C") end
 	a("RR_", "MODO SC1 SC2 SC3 SC4 ANT EXP CU1 CU2 CU3 CU4 MSG TK1 TK2 TK3 TK4 TK5 TK6 STATO LEG BAR"); n("RR_B", O.N_RB, "_T"); n("RR_W", O.N_RW, "_T"); n("RR_K", O.N_RK, "_T")
 		local RD = dofile(AVIO_CARTELLA .. "radar.lua"); for _, g in ipairs { RD.RB, RD.QD } do n("RR_" .. g.k, g.n * g.nc / g.seg) end; return t      -- tratti di riga dell'immagine radar
 end
 
 function O.collega(e, N, nav, S, amb, mfd, D, B, A, RD, X, F, C)
-	local CAM, SL = dofile(AVIO_CARTELLA .. "camera.lua"), dofile(AVIO_CARTELLA .. "slew.lua")
-	local o = { pag = 1, basso = 1, centro = 1, coord = "LL", simboli = true, legati = true, sho_w = true, sho_m = true, frecce = { SU = 0, GIU = 0, SX = 0, DX = 0 }, tocco = {}, asse = { 0, 0 }, rampa = SL.nuova() }
+	local CAM, SL = dofile(AVIO_CARTELLA .. "camera.lua"), dofile(AVIO_CARTELLA .. "slew.lua"); local STV, SAG = dofile(AVIO_CARTELLA .. "stive.lua"), dofile(AVIO_CARTELLA .. "sagome_armi.lua")
+	local o = { pag = 1, basso = 1, centro = 1, coord = "LL", simboli = true, legati = true, sho_w = true, sho_m = true, frecce = { SU = 0, GIU = 0, SX = 0, DX = 0 }, tocco = {}, asse = { 0, 0 }, rampa = SL.nuova(), sms0 = { { posti = {}, ora = {} }, { posti = {}, ora = {} }, { posti = {}, ora = {} } } }      -- sms0: per stiva, posti visti carichi (k -> sigla), cosi' quelli sganciati restano disegnati
 	-- chi comanda lo SLEW: "RDR" cursore del radar, "TGP" pod. Regola unica: aprire la pagina TGT POD (col pod a bordo) lo da' al pod, chiuderla lo rende al radar, il comando 10176 lo passa da uno all'altro in ogni momento (e apre la pagina del pod se serve)
 	o.ctrl = "RDR"; local function passa(k) if k == o.ctrl then return end; o.ctrl = k; o.tocco = {}; o.rampa = SL.nuova() end
 	-- telecamera orientabile: opzione del modulo podSteer (accesa se manca); 0 = telecamera fissa e nessun aggancio a DCS
@@ -223,6 +224,51 @@ function O.collega(e, N, nav, S, amb, mfd, D, B, A, RD, X, F, C)
 		for i = 1, 8 do local w = l[i + d0]; D("WP_L" .. i .. "T", w and w.t:sub(1, 12) or ""); D("WP_L" .. i .. "C", w and nm(N.dist(S, w.p)) or "") end
 		campi("WP_", ARM.ed); D("WP_MSG", ARM.msg); D("WP_IN", X.sgancio and X.sgancio.input_testo() or ""); D("WP_MG", o.coord == "MGRS" and 1 or 0)
 	end
+	-- SMS (Stores Management System): le 3 stive coi lanciatori visti da dietro, guardando il muso (destra dell'aereo a destra). Disegno in pagina_tabella.lua.
+	-- SM_<i>_<k> = posto k della stiva i: 0 mai caricato, 1 carico, 2 sganciato, 3 prossima arma (in CARPET: le bombe che partono). SM_<i>_<k>L = numero del posto; SM_<i>_<k>G = 1 bersaglio assegnato.
+	-- SM_<i>Y = lanciatore (0 niente, 1 CBM, 2 SECBM, 3 MPRL), SM_<i>A = angolo del tamburo, lo stesso mandato al modello esterno (sgancio.lua, tam), SM_<i>P = apertura dei portelli, SM_<i>PC = 1 chiusi 2 in moto 3 aperti
+	local TELAI = { CBM = 1, SECBM = 2, MPRL = 3 }
+	local function leggi_sms(i)      -- posti della stiva nell'ordine delle armi: lista { k, s }, caricati, mai visti
+		local q, mem, sg = ARM.s and ARM.s[i], o.sms0[i], X.sgancio; local sis = q and q.sis; if not sis and mem.sis and not S.terra then mem.ora = {}; return {}, mem end      -- in volo, ultima arma uscita e stazione sparita: il lanciatore c'e' ancora, vuoto
+		if not sis then o.sms0[i] = { posti = {}, ora = {} }; return {}, o.sms0[i] end
+		local l, ora = {}, {}
+		if q.posti then for j, p in ipairs(q.posti) do l[j] = { k = p.k, s = p.s, via = sg and sg.usciti[p.staz] } end      -- via: gia' ordinata, DCS la toglie un attimo dopo
+		else local r = STV.ordine(sis, q.pieni); local n, tolte = q.n, sg and sg.tolte[i] and sg.tolte[i].n or 0; if r then for j = 1, n do l[j] = { k = r[#r - n + j], s = q.s, via = j <= tolte } end end end
+		for _, p in ipairs(l) do ora[p.k] = p.s end
+		local nuova = mem.sis ~= sis or mem.pieni ~= q.pieni; for k, s in pairs(ora) do if mem.ora[k] ~= s then nuova = true end end      -- un posto che si riempie = ricarica: la memoria riparte
+		if nuova then mem = { sis = sis, pieni = q.pieni, posti = {} }; o.sms0[i] = mem; if not q.posti and #l > 0 then for _, k in ipairs(STV.ordine(sis, q.pieni)) do mem.posti[k] = q.s end end end
+		mem.ora = ora; for k, s in pairs(ora) do mem.posti[k] = s end; return l, mem
+	end
+	local tam0 = {}
+	local function gira_sms() local sg = X.sgancio; for i = 1, 3 do D("SM_" .. i .. "A", sg and sg.tam[i] or 0); D("SM_" .. i .. "P", N.lim(e.est(amb.portelli[i]), 0, 1)) end end
+	local function pag_sms(mostra)
+		local sg = X.sgancio; local cp, via = modo() == "CARPET", { {}, {}, {} }
+		if cp and sg then local d = sg.disp_carpet(); for j = 1, math.min(#d, math.max(0, (sg.carpet.qty or 1) - sg.run)) do via[d[j].i][d[j].k] = true end end
+		for i = 1, 3 do local l, mem = leggi_sms(i)
+			if mostra then
+				local q = ARM.s and ARM.s[i] or {}; local b = "SM_" .. i; local sis = q.sis or mem.sis; local st, tg, pross = {}, {}, nil; local att = sg and sg.pros[i]
+				for k in pairs(mem.posti) do st[k] = 2 end
+				for j, p in ipairs(l) do if not p.via then st[p.k] = 1; if not cp and ARM.bers[i][j] then tg[p.k] = 1 end
+					if cp then if via[i][j] then st[p.k] = 3; pross = pross or p end
+					elseif q.posti then if att and att.k == p.k then st[p.k] = 3; pross = p end
+					elseif i == ARM.stiva and not pross then st[p.k] = 3; pross = p end end end
+				-- tipi presenti, nell'ordine dei posti: rimaste / caricate. SM_<i>_<k>C = sagoma * 4 + stato (sagome_armi.lua), SM_<i>F<r> = sagoma della riga r dell'elenco
+				local tipi, per = {}, {}; for k = 1, O.N_SMS do local s = mem.posti[k]; if s then local t = per[s]; if not t then t = { s = s, n = 0, tot = 0 }; per[s] = t; tipi[#tipi + 1] = t end; t.tot = t.tot + 1; if st[k] ~= 2 then t.n = t.n + 1 end end end
+				for k = 1, O.N_SMS do local s = mem.posti[k]; D(b .. "_" .. k, st[k] or 0); D(b .. "_" .. k .. "C", s and (SAG.N[s] or 0) * 4 + st[k] or 0); D(b .. "_" .. k .. "G", tg[k] or 0); D(b .. "_" .. k .. "L", s and tostring(k) or "") end
+				for r = 1, O.N_TIPI do local t = tipi[r]; D(b .. "F" .. r, t and SAG.N[t.s] or 0); D(b .. "T" .. r, t and t.s or ""); D(b .. "Q" .. r, t and t.n .. "/" .. t.tot or "") end
+				local n, tot = 0, 0; for _, t in ipairs(tipi) do n, tot = n + t.n, tot + t.tot end
+				D(b .. "Y", TELAI[sis] or 0); D(b .. "S", sis or ""); D(b .. "N", tot > 0 and n .. "/" .. tot or ""); D(b .. "E", q.s == "UNKNOWN" and "UNKNOWN STORE" or not sis and "EMPTY" or "")
+				D(b .. "X", pross and ("NEXT %d %s"):format(pross.k, pross.s) or "")
+				-- lanciatore rotante: 1 in posizione, 2 gira, 3 fermo fuori posizione (senza corrente o WPN PWR)
+				local a, v = 0, sg and sg.tam[i]; if sis == "MPRL" and sg then local m = sg.ang[i]; if tam0[i] and math.abs(v - tam0[i]) > 1e-6 then a = 2 elseif m and pross then a = math.abs((m - v + .5) % 1 - .5) < 1e-5 and 1 or 3 end end; D(b .. "R", a)
+				local p = e.est(amb.portelli[i]); D(b .. "PC", p >= .99 and 3 or p > .01 and 2 or 1)
+			end
+			tam0[i] = sg and sg.tam[i]
+		end
+		if not mostra then return end
+		local no = sg and sg.impedimento(); if sg and not no and not sg.allineato(sg.baia()) then no = "LCHR ROTATING" end
+		D("SM_SEL", ARM.stiva); D("SM_CON", sg and sg.riga() or ""); D("SM_OK", sg and not no and "REL READY" or ""); D("SM_NO", no and "NO REL: " .. no or "")
+	end
 	-- punto laser e puntatore IR veri, per le armi e gli aerei altrui (fm/laser.h). In multicrew lo accende una cabina sola, quella dove gira il volo. Se DCS non lo permette si avvisa una volta: resta la distanza
 	local n_las, detto = 0, false
 	local function manda_laser()
@@ -331,7 +377,7 @@ function O.collega(e, N, nav, S, amb, mfd, D, B, A, RD, X, F, C)
 			if o.eta <= 5 and not o.leva_toccata and P.presente and not P.acceso and e.fm "N21" > .5 then P.acceso = true; leva_pod() end end      -- missione cominciata a motori accesi: pod gia' acceso e pronto
 		if not X.rapido then muovi(dt) end
 		R.passo(dt); D("RR_CTL", o.ctrl == "RDR" and 1 or 0); D("O_PAG", o.pag); D("O_NOMI", (o.pag ~= 3 or o.simboli) and 1 or 0); D("O_BP", o.basso); D("C_BP", o.centro)
-		if n % 4 == 1 then if o.pag == 2 or o.basso == 2 or o.centro == 2 or n == 1 then pag_armi() end end
+		if n % 4 == 1 then if o.pag == 2 or o.basso == 2 or o.centro == 2 or n == 1 then pag_armi() end; pag_sms(o.basso == 1 or n == 1) end; if o.basso == 1 or n == 1 then gira_sms() end      -- la memoria dei posti si aggiorna anche a pagina chiusa; il tamburo si muove a ogni passo
 		if o.pag == 3 or o.ripeti or n == 1 then pag_pod(); camera = true end; if camera and o.pag ~= 3 and not o.ripeti then camera = false; spegni_camera() end
 		if n % 2 == 0 then pag_radar() end; R.disegna(dt, function(g, i, v) D("RR_" .. g .. i, v) end, function(g, v) D("RR_" .. g, v) end); do local l = (X.lum.LUM_DIS or 1) ^ 1.5; for g, v in pairs(R.luci) do D("RR_" .. g, v * l) end end
 	end

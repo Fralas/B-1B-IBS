@@ -215,7 +215,7 @@ local function nascondi(a, si)      -- toglie un comando al mouse, o glielo rida
 	if r == nil then local ok, x = pcall(function() return get_clickable_element_reference(n) end); r = ok and x or false; puntatori[n] = r end
 	if r then return (pcall(function() r:hide(si) end)) end
 end
-local mira_n = 0      -- numero d'ordine del bersaglio passato al modello di volo (bin/B1B_IBS_FM.dll) per la guida JDAM/JSOW
+local mira_n, MIRA_CODA = 0, 32      -- numero d'ordine del bersaglio passato al modello di volo (bin/B1B_IBS_FM.dll) per la guida JDAM/JSOW; coda circolare di MIRA_CODA slot, cosi' ogni bomba legge il suo punto anche in un salvo rapido o uscendo dall'active pause (vedi dcs.cpp assegna_nostro). MIRA_CODA deve combaciare con RINGE nel C++
 AVIO_LEGAMI = { nascondi = nascondi, posto = function() if posto_di then return posto_di end; if get_player_crew_index then local ok, i = pcall(get_player_crew_index); if ok and type(i) == "number" then return i end end end, fm = fm, ordina = ordina, soffitto = function() return sof end, cabina = function(a) if get_cockpit_draw_argument_value then local ok, x = pcall(get_cockpit_draw_argument_value, a); return ok and x or nil end end, note = lfs and lfs.writedir and lfs.writedir() .. "B1B_note.txt" or nil, rete_radio = lfs and lfs.writedir and io and dofile(AVIO_CARTELLA .. "rete_radio.lua")(lfs.writedir() .. "Logs\\", function() return get_absolute_model_time and get_absolute_model_time() or 0 end) or nil, cifre = cifre, stato = stato, arg = comando_di_argomento, schermo = metti, contatto = contatto, oggetti = lfs and lfs.writedir and dofile(AVIO_CARTELLA .. "oggetti.lua")(lfs.writedir() .. "Logs\\B1B_tracce.txt", function() return get_absolute_model_time and get_absolute_model_time() or 0 end) or nil, suolo = lfs and lfs.writedir and dofile(AVIO_CARTELLA .. "oggetti.lua")(lfs.writedir() .. "Logs\\B1B_suolo.txt", function() return get_absolute_model_time and get_absolute_model_time() or 0 end) or nil, emettitore = emettitore, radio = sintonia, suono = suono, esegui = esegui, muovi = muovi, est = function(a) return get_aircraft_draw_argument_value(a) or 0 end, est_metti = function(a, x) if set_aircraft_draw_argument_value then pcall(set_aircraft_draw_argument_value, a, x) end end, dcs = dcs, nota = print_message_to_user_log,
 	numerico = function() local h = get_param_handle("B1B_AV_PROVA"); h:set("321"); local t = type(h:get()); print_message_to_user_log("stringa di cifre letta come " .. t); return t ~= "string" end,
 	butta = function(che, da)      -- da = lanciatore di aereo.lua contato da 0 (0 e 2 a destra, 1 e 3 a sinistra), stessa forma drop_flare(quante, lanciatore) usata da altre mod. Lancio vero di chaff e flare: drop_chaff/drop_flare del dispositivo armi (avSimpleWeaponSystem). I comandi 358 e 357 di DCS arrivano all'aereo ma non lanciano niente (misurato in DCS il 30/12/2026 con LoGetSnares: conteggi fermi).
@@ -225,7 +225,8 @@ AVIO_LEGAMI = { nascondi = nascondi, posto = function() if posto_di then return 
 	stazione = function(i) local d = GetDevice and GetDevice(devices.ARMI); if not d or not d.get_station_info then return end; local ok, r = pcall(d.get_station_info, d, i - 1); return ok and type(r) == "table" and r or nil end,
 	sgancia = function(i, q)      -- avio/armi.lua; q = bersaglio guidato (x, quota, z), facoltativo
 		if q and type(q.x) == "number" and type(q.z) == "number" then
-			mira_n = mira_n + 1; canale("B1BCMD_ARM_X"):set(q.x); canale("B1BCMD_ARM_Y"):set(type(q.alt) == "number" and q.alt or 0); canale("B1BCMD_ARM_Z"):set(q.z)
+			mira_n = mira_n + 1; local j = (mira_n - 1) % MIRA_CODA      -- accoda il bersaglio nello slot j; il C++ consuma gli slot in ordine
+			canale("B1BCMD_ARM_X" .. j):set(q.x); canale("B1BCMD_ARM_Y" .. j):set(type(q.alt) == "number" and q.alt or 0); canale("B1BCMD_ARM_Z" .. j):set(q.z)
 			canale("B1BCMD_ARM_N"):set(mira_n); canale("B1BCMD_ARM_PRONTO"):set(1)
 		end
 		dispatch_action(devices.ARMI, 3980, i / 100)
@@ -257,11 +258,17 @@ do      -- lavagne sui finestrini e sui notepad: avio/lavagna.lua. Il mouse lo l
 	-- personalizzazione dell'equipaggio: avio/aspetto.lua. Un pannello alla volta: aprire questo chiude la lavagna e viceversa. Le scelte stanno in Saved Games\DCS\B1B_CREW_LOOK.txt
 	local AS = dofile(AVIO_CARTELLA .. "aspetto.lua"); local ha_file = lfs and lfs.writedir and io and true; local function percorso() return lfs.writedir() .. AS.FILE end
 	avio.aspetto = AS.nuovo(dofile(AVIO_CARTELLA .. "aspetto_dati.lua"), { ora = get_absolute_model_time, metti = function(a, v) metti("EQ_" .. a, v) end, par = function(n, v) metti("AV_" .. n, v) end, mouse = function() return leggi_mouse() end, aspetto = sc and sc.aspect or 16 / 9, posto = function() return AVIO_LEGAMI.posto() or 0 end,
-		copri = avio.lavagna.e.copri, prima = function() avio.lavagna.chiudi() end, tocca = function(n) if avio.link then avio.link.tocca(n) end end, ospite = function() return avio.link and not avio.link.host or false end, visiera = function(i) return avio.corpi.lente and avio.corpi.lente(i) or 0 end,
+		copri = avio.lavagna.e.copri, prima = function() avio.lavagna.chiudi() end, tocca = function(n) if avio.link then avio.link.tocca(n) end end, ospite = function() return avio.link and not avio.link.host or false end, visiera = function(i) return avio.corpi.lente and avio.corpi.lente(i) or 0 end, montato = function(i) return avio.corpi.montato and avio.corpi.montato(i) or false end,
 		leggi = function() if not ha_file then return end; local f = io.open(percorso(), "r"); if not f then return end; local t = f:read "*a"; f:close(); return t end,
 		scrivi = function(t) if not ha_file then return end; local f = io.open(percorso(), "w"); if f then f:write(t); f:close() else print_message_to_user_log("aspetto: file non scrivibile") end end }, dofile(AVIO_CARTELLA .. "aspetto_img.lua"))
 	do local apri = avio.lavagna.apri; avio.lavagna.apri = function(...) avio.aspetto.chiudi(); return apri(...) end end
 	for _, g in ipairs(avio.aspetto.gruppi) do table.insert(avio.altri_gruppi, g) end; for c, f in pairs(avio.aspetto.azioni) do azioni[c] = f; avio.tasti[#avio.tasti + 1] = c; dev:listen_command(c) end
+	-- visore notturno di pilota e copilota: avio/nvg.lua
+	local function scrive(t) print_message_to_user_log(t) end; local disp_nvg      -- solo nel registro: niente scritte sullo schermo (richiesta dell'utente, 02/01/2027)
+	avio.nvg = dofile(AVIO_CARTELLA .. "nvg.lua").nuovo { posto = function() return AVIO_LEGAMI.posto() or 0 end, corpi = avio.corpi, par = function(n, v) metti(n, v) end, ordina = ordina, dice = scrive, tocca = function(n) if avio.link then avio.link.tocca(n) end end,
+		disp = function(c, v) if disp_nvg == nil then local ok, d = pcall(GetDevice, 13); disp_nvg = ok and type(d) == "table" and d.performClickableAction and d or false; if not disp_nvg then print_message_to_user_log "NVG: dispositivo non trovato" end end; if disp_nvg then pcall(disp_nvg.performClickableAction, disp_nvg, c, v, true) end end }      -- 13 = NVG in devices.lua
+	avio.corpi.avviso = function() if not da_fuori then scrive "VISOR NOT FITTED - RADIO MENU: CHANGE HELMET-MOUNTED DEVICE" end end
+	for _, g in ipairs(avio.nvg.gruppi) do table.insert(avio.altri_gruppi, g) end; for c, f in pairs(avio.nvg.azioni) do azioni[c] = f; avio.tasti[#avio.tasti + 1] = c; dev:listen_command(c) end
 	do local passo = avio.aspetto.passo; avio.aspetto.passo = function() passo(); metti("VISIERA_TIPO", avio.aspetto.visiera((AVIO_LEGAMI.posto() or 0) + 1)) end end
 end
 -- Spia dei comandi generali di DCS (contromisure, disturbatore): DCS non ne scrive il numero in nessun file di testo, quindi va misurato una volta in gioco.
@@ -390,7 +397,7 @@ local posizioni = dofile(AVIO_CARTELLA .. "posizioni.lua") { fm = fm, est = est,
 local accese, accese_n = {}, 0      -- ogni 50 passi si riscrive tutto: DCS perde i valori scritti nel primo istante della missione
 local function luce_carrello(x) local q = avio.soffitto and avio.soffitto() or {}; if q.corrente == false then return 0 end; return x > .98 and (q.dim and .35 or 1) or q.prova_altre or 0 end
 function update()
-	TASTI_CAB.passo(PASSO); scaletta(); tamburi(); avio.origine_passo(); cammino.ciclo(); if not AVIO_RITMO then avio.lavagna.passo(); avio.aspetto.passo() end
+	TASTI_CAB.passo(PASSO); avio.nvg.passo(PASSO); scaletta(); tamburi(); avio.origine_passo(); cammino.ciclo(); if not AVIO_RITMO then avio.lavagna.passo(); avio.aspetto.passo() end
 	if lanci > 0 then t_lancio = t_lancio - PASSO; if t_lancio <= 0 then lanci, t_lancio = lanci - 1, .15; esegui(dcs.eiezione, 1) end end
 	-- La radio di DCS si collega dopo l'avvio di tutti i dispositivi
 	if t_radio then t_radio = t_radio + PASSO; if t_radio > 1 then t_radio = nil; if GetDevice then

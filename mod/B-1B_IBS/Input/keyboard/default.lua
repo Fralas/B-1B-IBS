@@ -96,6 +96,12 @@ n[#n + 1] = { combos = {{key = 'Z', reformers = {'RShift', 'RCtrl'}}}, down = 10
 n[#n + 1] = { combos = {{key = 'I', reformers = {'RShift', 'RCtrl'}}}, down = 10173, name = _("MAP INS, entity page or coordinates to CDU"), category = _("MFD Cursor") }
 n[#n + 1] = { combos = {{key = 'N', reformers = {'LShift'}}}, down = 10261, value_down = 1, name = _("LEFT SIDE WINDOW, open/close"), category = _("Drawing Board") }
 n[#n + 1] = { combos = {{key = 'N', reformers = {'LCtrl'}}}, down = 10262, value_down = 1, name = _("RIGHT SIDE WINDOW, open/close"), category = _("Drawing Board") }
+n[#n + 1] = { combos = {{key = 'H', reformers = {'RShift'}}}, down = 10266, value_down = 1, name = _("NVG, on/off (lower or raise too)"), category = _("Night Vision") }
+n[#n + 1] = { combos = {{key = 'H', reformers = {'LShift'}}}, down = 10267, value_down = 1, name = _("NVG GAIN up"), category = _("Night Vision") }
+n[#n + 1] = { combos = {{key = 'H', reformers = {'LCtrl'}}}, down = 10268, value_down = 1, name = _("NVG GAIN down"), category = _("Night Vision") }
+n[#n + 1] = { combos = {{key = 'H', reformers = {'LAlt'}}}, down = 10269, value_down = 1, name = _("NVG PHOSPHOR, green/white"), category = _("Night Vision") }
+n[#n + 1] = { combos = {{key = 'H', reformers = {'LWin'}}}, down = 10270, value_down = 1, name = _("SWAP helmet visor / NVG"), category = _("Night Vision") }
+n[#n + 1] = { combos = {{key = 'H', reformers = {'RAlt'}}}, down = 10271, value_down = 1, name = _("NVG, raise/lower"), category = _("Night Vision") }
 n[#n + 1] = { combos = {{key = 'Home', reformers = {'LWin'}}}, down = 10222, value_down = 1, name = _("AUTO START"), category = _("Engines & APU") }
 n[#n + 1] = { combos = {{key = 'End', reformers = {'LWin'}}}, down = 10223, value_down = 1, name = _("AUTO SHUTDOWN"), category = _("Engines & APU") }
 n[#n + 1] = { down = 10224, value_down = 1, name = _("ENGINE 1 STOP, fuel cutoff"), category = _("Engines & APU") }

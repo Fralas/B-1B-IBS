@@ -56,7 +56,8 @@ function V.va(q, i, k)                           -- l'oggetto q puo' stare nel p
 	if k > V.SISTEMA[q.sis].n then return false end; if not q.posti then return true end
 	for _, p in ipairs(q.posti[i]) do if p == k then return true end end; return false
 end
-function V.intero(q) return q.tutto or V.SISTEMA[q.sis].n > V.POSTI end        -- si carica solo a sistema pieno
+function V.intero(q) return q.tutto or q.sis ~= "MPRL" end      -- PROVA 19 stazioni: per ora si mescola solo sul lanciatore rotante
+V.MAX_TIPI = 5        -- si carica solo a sistema pieno
 function V.pieno(q, i)                           -- il carico completo di DCS con questo oggetto in tutti i posti ammessi
 	for _, c in ipairs(V.CARICHI) do if c.s == q.s and c.sis == q.sis and (not c.solo or c.solo[i]) then return c end end
 end
@@ -68,6 +69,25 @@ function V.metri(sis, k)                         -- x avanti, y su, z a destra: 
 	local r, t = 0, j; while t > (r % 2 == 0 and 4 or 3) do t = t - (r % 2 == 0 and 4 or 3); r = r + 1 end      -- file da 4, 3, 4, 3
 	return x, -.65 + r * .42, (t - (r % 2 == 0 and 2.5 or 2)) * .42
 end
+-- ---------------------------------------------------------------- PROVA 19 stazioni (02/01/2027)
+-- DCS va in crash quando manda a un altro giocatore un aereo con piu' di 20 stazioni (minidump del 02/01/2027). Qui una stazione vera = tutte le armi di un tipo in una stiva: 1-3 stive, 4 pod, 5-19 gruppi (5 per stiva).
+-- I numeri 5-88 di V.stazione restano, ma solo come nome del posto dentro l'avionica: DCS non li vede. Quello vero sta in "reale".
+V.GRUPPI = 5; V.STAZIONI = 4 + #V.STIVE * V.GRUPPI
+V.TIPI = {}; for _, q in ipairs(V.OGGETTI) do if q.sis == "MPRL" then V.TIPI[#V.TIPI + 1] = q; q.nt = #V.TIPI end end
+function V.reale(i, g) return 4 + (i - 1) * V.GRUPPI + g end
+function V.gruppo_id(q, posti) local m = 0; for _, k in ipairs(posti) do m = m + 2 ^ (k - 1) end; return ("%s_M%02X}"):format(q.id:sub(1, -2), m) end      -- CLSID: tipo e posti occupati (un bit per posto)
+function V.gruppo(id)                            -- CLSID -> oggetto, posti nell'ordine in cui DCS li svuota (crescente: lo decide l'elenco Elements di telai_carico.lua)
+	local a, m = tostring(id or ""):match "^(.*)_M(%x%x)}$"; local q = a and V.PER_SINGOLO[a .. "}"]; if not q then return end
+	m = tonumber(m, 16); local l = {}; for k = 1, 8 do if math.floor(m / 2 ^ (k - 1)) % 2 == 1 then l[#l + 1] = k end end; return q, l
+end
+-- Sei tipi e cinque stazioni: la stazione g accetta i tipi g e g + 1, cosi' cinque tipi qualunque trovano posto. usati = { [nt] = true }; rende nt -> g, nil se sono sei
+function V.assegna(usati) local r, salto = {}, 0; for n = 1, #V.TIPI do if usati[n] then r[n] = n - salto elseif salto == 0 then salto = 1 end end; for _, g in pairs(r) do if g > V.GRUPPI then return end end; return r end
+function V.maschere(q, i)                        -- tutti gli insiemi di posti ammessi per un tipo
+	local p, r = {}, {}; for k = 1, 8 do if V.va(q, i or 1, k) then p[#p + 1] = k end end
+	for m = 1, 2 ^ #p - 1 do local l = {}; for b = 1, #p do if math.floor(m / 2 ^ (b - 1)) % 2 == 1 then l[#l + 1] = p[b] end end; r[#r + 1] = l end; return r
+end
+function V.ammessi_gruppo(i, g) local l = {}; for n = g, g + 1 do local q = V.TIPI[n]; for _, p in ipairs(V.maschere(q, i)) do l[#l + 1] = { CLSID = V.gruppo_id(q, p) } end end; return l end
+function V.attacco(k) for a = 1, 8 do if ((9 - a) % 8 + 5) % 8 + 1 == k then return ("AttachPoint%03d"):format(a) end end end      -- stesso conto di mprl() qui sotto, alla rovescia
 function V.del_posto(i, k)                       -- carichi ammessi sulla stazione del posto k, ognuno alla sua posizione. Sul lanciatore rotante l'attacco e' POSTO_<stiva>_<k> del modello esterno (blender/esterno_posti.py): dorso verso il perno, cosi' l'arma arriva in basso dritta
 	local l = {}; for _, q in ipairs(V.OGGETTI) do if q.id and not V.intero(q) and V.va(q, i, k) then local x, y, z = V.metri(q.sis, k); for _, c in ipairs { q.id, q.singolo } do l[#l + 1] = { CLSID = c, attach_point_position = { x, y, z } }; if q.sis == "MPRL" then l[#l].attach_point_position = { 0, 0, 0 }; l[#l].connector = ("POSTO_%d_%d"):format(i, k) end end end end; return l
 end
@@ -76,8 +96,9 @@ function V.contenuto(i, g, leggi)
 	local q = g and V.PER_ID[g.CLSID]; if q then local n = tonumber(g.count) or 0; return q.s, n, n * q.kg + q.c, { { s = q.s, n = n } }, nil, q.sis, q.n end
 	local t = g and V.PER_TELAIO[g.CLSID]; if not t then return nil, g and tonumber(g.count) or 0, 0, {} end
 	local n, kg, l, per, posti = 0, V.SISTEMA[t].kg, {}, {}, {}
-	for k = 1, math.min(V.SISTEMA[t].n, V.POSTI) do local p = leggi(V.stazione(i, k)); local o = p and (tonumber(p.count) or 0) > 0 and V.PER_SINGOLO[p.CLSID]
-		if o then n = n + 1; kg = kg + o.kg; posti[n] = { s = o.s, staz = V.stazione(i, k), k = k }; if not per[o.s] then per[o.s] = { s = o.s, n = 0 }; l[#l + 1] = per[o.s] end; per[o.s].n = per[o.s].n + 1 end end
+	for g_ = 1, V.GRUPPI do local p = leggi(V.reale(i, g_)); local o, pos = V.gruppo(p and p.CLSID); local c = o and math.min(#pos, tonumber(p.count) or 0) or 0      -- restano gli ultimi c dell'elenco
+		if c > 0 then l[#l + 1] = { s = o.s, n = c }; kg = kg + c * o.kg; n = n + c; for j = #pos - c + 1, #pos do posti[#posti + 1] = { s = o.s, staz = V.stazione(i, pos[j]), k = pos[j], reale = V.reale(i, g_) } end end end
+	table.sort(posti, function(a, b) return a.k < b.k end)
 	return #l > 1 and "MIXED" or l[1] and l[1].s, n, kg, l, posti, t
 end
 -- Lanciatore rotante: di quanto deve essere girato (0-1 = un giro) perche' la prossima arma sia in basso. g = stiva di amb.stive(), n = armi ancora a bordo, p = prossima arma se caricata posto per posto. nil = resta com'e'.
@@ -87,5 +108,14 @@ function V.giro(g, n, p)
 	if g.posti then return p and (5 - p.k) % 8 / 8 or nil end
 	return g.pieni == 8 and n > 0 and (n - 1) / 8 or nil
 end
+-- Carichi interi: posti nell'ordine in cui DCS li svuota = ordine degli Elements in B_1B.lua di DCS (letto il 02/01/2027), coi numeri AttachPoint. Sull'MPRL l'attacco 001 sta al posto 6 e i numeri calano mentre i posti crescono: segue da V.giro (misurato in DCS).
+-- Per MPRL l'ordine di uscita e' misurato; per CBM e SECBM e' DEDOTTO dalla stessa regola.
+local function mprl(l) local r = {}; for i, a in ipairs(l) do r[i] = ((9 - a) % 8 + 5) % 8 + 1 end; return r end
+V.ORDINE = {
+	MPRL = { [8] = mprl { 1, 8, 7, 6, 5, 4, 3, 2 }, [4] = mprl { 1, 7, 5, 3 } },
+	SECBM = { [3] = { 2, 1, 6 }, [6] = { 3, 7, 8, 2, 1, 6 }, [10] = { 5, 10, 9, 3, 7, 4, 8, 2, 1, 6 } },
+	CBM = { [28] = { 12, 17, 11, 16, 10, 15, 14, 13, 9, 25, 8, 24, 7, 23, 6, 27, 5, 26, 4, 28, 3, 22, 2, 21, 1, 20, 19, 18 } },
+}
+function V.ordine(sis, pieni) return V.ORDINE[sis] and V.ORDINE[sis][pieni] end
 function V.ammessi(i) local l = {}; for _, q in ipairs(V.CARICHI) do if not q.solo or q.solo[i] then l[#l + 1] = { CLSID = q.id } end end; for _, n in ipairs(V.SISTEMI) do if V.SISTEMA[n].n <= V.POSTI then l[#l + 1] = { CLSID = V.SISTEMA[n].id } end end; return l end
 return V

@@ -72,7 +72,9 @@ local function scrivi_carb(t) local f, m = G.io.open(file_carb(), "w"); if not f
 local function memoria(T)                        -- impostazioni di ogni oggetto (spolette, codici): si conservano finche' nella stazione resta lo stesso oggetto
 	local I = { t = {} }
 	function I.prendi(n, id, s) if id and id ~= "" then I.t[n] = { id = id, s = copia(s) } end end
-	function I.dai(n, id) local q = I.t[n]; if q and q.id == id and q.s then return copia(q.s) end; return copia(T.getLauncherSettingsDefaultValues(id)) end
+	local function base(id) return type(id) == "string" and id:match "^(.*)_M%x%x}$" end      -- PROVA 19 stazioni: aggiungere o togliere un'arma cambia il CLSID del gruppo, non le sue spolette
+	function I.dai(n, id) local q = I.t[n]; local b = base(id); if b and not (q and base(q.id) == b) then local i = math.floor((n - 5) / 5); q = nil; for m = 5 + i * 5, 9 + i * 5 do if I.t[m] and base(I.t[m].id) == b then q = I.t[m] end end end; if b and q and q.s then return copia(q.s) end
+		if q and q.id == id and q.s then return copia(q.s) end; return copia(T.getLauncherSettingsDefaultValues(id)) end
 	return I
 end
 local function ospite(modo, T, I)                -- la parte di H uguale per tutti: configurazioni salvate = normali carichi di DCS
@@ -87,7 +89,7 @@ local function ospite(modo, T, I)                -- la parte di H uguale per tut
 		T.addPayload(M.TIPO, n); T.addTaskToPayload(M.TIPO, n, -1)      -- -1 = visibile con ogni compito
 		for s, id in pairs(t) do T.setPylonLauncher(M.TIPO, n, s, id, I.dai(s, id)) end; local f = leggi_carb(); f[n] = { fuel = c.carb, chaff = c.chaff, flare = c.flare }; scrivi_carb(f); return true end
 	function H.cancella(n) T.deletePayload(M.TIPO, n); local f = leggi_carb(); f[n] = nil; scrivi_carb(f) end
-	function H.ammesso(i, k, q) return not modo.vietato or not modo.vietato(D.STV.intero(q) and i or D.STV.stazione(i, k), D.STV.intero(q) and (D.STV.pieno(q, i) or {}).id or q.id) end
+	function H.ammesso(i, k, q) return not modo.vietato or not modo.vietato(D.STV.intero(q) and i or D.STV.reale(i, math.min(q.nt, D.STV.GRUPPI)), D.STV.intero(q) and (D.STV.pieno(q, i) or {}).id or D.STV.gruppo_id(q, { k })) end
 	return H
 end
 local function dati(unita) local S = M.MOD .. "/Cockpit/Scripts/avio/"; local D = G.dofile(M.CARTELLA .. "carico_dati.lua")(G.dofile(S .. "stive.lua"), G.dofile(S .. "combustibile.lua"), nil); if unita then D.VUOTO_KG = tonumber(unita.EmptyWeight) or D.VUOTO_KG; D.PIENO_KG = tonumber(unita.MaxFuelWeight) or D.PIENO_KG; local m = tonumber(unita.MaxTakeOffWeight); if m then D.MAX_LB = m * 2.20462 end end; return D end
@@ -104,7 +106,8 @@ function M.editor(L)
 	local function scrivi_cm(c) local P = E.u.payload; P.chaff, P.flare = c.chaff, c.flare; E.ch, E.fl = c.chaff, c.flare      -- anche nelle due caselle del pannello di destra di DCS
 		pcall(function() local q = G.require "me_payload"; q.sp_flare:setValue(c.flare); q.sp_chaff:setValue(c.chaff) end) end
 	local applica; local function rinnova()      -- missioni fatte prima: gli oggetti singoli di DCS, senza spinta di espulsione, diventano i nostri (stive.lua) e tengono le loro impostazioni
-		local si; for n, p in pairs(E.u.payload and E.u.payload.pylons or {}) do local q = E.D.STV.PER_SINGOLO[p.CLSID]; if q and q.singolo == p.CLSID and q.id and E.D.STV.di_stazione(n) then E.I.prendi(n, q.id, p.settings); si = true end end
+		local si, singoli = false, {}; for n, p in pairs(E.u.payload and E.u.payload.pylons or {}) do local q = E.D.STV.PER_SINGOLO[p.CLSID]; if q and n > 4 and n <= 88 then si = true; singoli[#singoli + 1] = n end end      -- PROVA 19 stazioni: le stive miste di prima diventano gruppi; ogni gruppo prende le spolette della sua prima arma
+		table.sort(singoli, function(a, b) return a > b end); local S_ = E.D.STV; for _, n in ipairs(singoli) do local p = E.u.payload.pylons[n]; local i, q = S_.di_stazione(n), S_.PER_SINGOLO[p.CLSID]; for g = 1, S_.GRUPPI do local r = S_.reale(i, g); local id = E.D.a_stazioni(E.V.c)[r]; if id and S_.gruppo(id) == q then E.I.prendi(r, id, p.settings) end end end
 		if si then applica(E.V.c); nota "oggetti singoli aggiornati: ora escono con la spinta della rastrelliera" end end
 	function applica(c)
 		local u = E.u; local p = {}; for n, id in pairs(E.D.a_stazioni(c)) do p[n] = { CLSID = id, settings = E.I.dai(n, id) } end

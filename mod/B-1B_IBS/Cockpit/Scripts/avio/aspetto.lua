@@ -21,8 +21,8 @@ function M.nuovo(D, e, I)
 	local function donna(s) return D.DONNE[s.volto] or false end; o.donna = donna
 	-- c'e' qualcosa da scegliere? petto: sotto il giubbotto salvagente di COPILOTA e DSO non si vede; baffi solo sui volti maschili
 	local function vale(i, q) if q == "petto" then return not D.SENZA_PETTO[i - 1] end; if q == "barba" then return not donna(o.S[i]) end; return true end; o.vale = vale
-	local giu = {}      -- visiera abbassata: gli occhiali spariscono, la lente li attraverserebbe
-	local function effetto(i, q) return vale(i, q) and not (q == "occhiali" and giu[i]) and o.S[i][q] or 0 end
+	local giu = {}      -- visiera abbassata: gli occhiali spariscono, la lente li attraverserebbe. Col visore notturno montato la visiera non c'e': argomento a 1, fuori da tutte le varianti
+	local function effetto(i, q) if q == "visiera" and e.montato and e.montato(i) then return D.PASSO end; return vale(i, q) and not (q == "occhiali" and giu[i]) and o.S[i][q] or 0 end
 	local function inizio(i) local s = {}; for _, v in ipairs(V) do s[v.k] = (D.INIZIO[i] or {})[v.k] or 0 end; return s end
 	local function scrivi(s) local r = {}; for j, v in ipairs(V) do r[j] = s[v.k] end; return table.concat(r, ".") end      -- per le altre cabine: indici in fila
 	local function leggi(t, i) local s, j = inizio(i), 0; for n in (t or ""):gmatch "%d+" do j = j + 1; n = tonumber(n); if V[j] and n < #V[j] then s[V[j].k] = n end end; return s end

@@ -3,7 +3,7 @@
 -- Nessuna dipendenza da DCS e nessuno sgancio: i dati restano nell'avionica (RIFERIMENTI.md, "Postazione OSO").
 local B = {}
 B.RIGHE = 8                                     -- righe visibili delle due liste
-B.GUIDATE = { ["GBU-31"] = true, ["GBU-31V3"] = true, ["GBU-38"] = true, ["GBU-54"] = true, ["AGM-154A"] = true, ["AGM-154C"] = true }
+B.GUIDATE = { ["GBU-31"] = true, ["GBU-31V3"] = true, ["GBU-38"] = true, ["GBU-54"] = true, ["CBU-103"] = true, ["CBU-105"] = true, ["AGM-154A"] = true, ["AGM-154C"] = true }
 
 -- Inserimento coordinate dalla IKB, nel formato in uso (coord.lua). LL: LAT DDMMSS.ss, LON DDDMMSS.ss (il punto si puo' saltare), emisfero con le frecce o con N S E W.
 -- MGRS: zona, fascia e quadrato (gia' scritti quelli dell'aereo; con le lettere si cambiano), poi est e nord di seguito. ELEV in piedi, vuota = quota del terreno.
@@ -119,6 +119,13 @@ function B.nuovo(N, nav, S, amb, C, formato)
 	function b.bersaglio(i, staz)         -- bersaglio dell'arma che sta alla stazione staz, anche subito dopo uno sgancio: la lista b.bers si riordina solo a ogni lettura di DCS
 		local q = b.s and b.s[i]; local posti = q and q.posti; if not posti then return end
 		for k, p in ipairs(posti) do if p.staz == staz then return b.bers[i][k] end end
+	end
+	-- PROVA 19 stazioni: l'arma scelta e' p, ma DCS lascia la prima dello stesso tipo (h). Le armi sono uguali: parte h col bersaglio di p, e quelle in mezzo prendono il bersaglio della precedente, cosi' la lista resta quella di prima senza p.
+	function b.scala(i, h, p)
+		local q = b.s and b.s[i]; local l, a, z = {}, nil, nil; for k, x in ipairs(q and q.posti or {}) do if x.s == p.s then l[#l + 1] = k; if x.staz == h.staz then a = #l end; if x.staz == p.staz then z = #l end end end
+		if not a or not z or a >= z then return end
+		local t = b.bers[i]; for j = z, a + 1, -1 do t[l[j]] = t[l[j - 1]] end; t[l[a]] = nil
+		if b.sel[i] == l[z] then b.sel[i] = l[z + 1] or l[a + 1] end
 	end
 	function b.tutti(modo)                -- bersagli dati alle armi a bordo (e la mira CARPET), ognuno una volta sola (tabella TGT degli schermi anteriori); in CARPET solo la mira
 		local l, visti = {}, {}; if modo == "CARPET" then if b.carpet and b.carpet.x then l[1] = b.carpet end; return l end

@@ -2,18 +2,22 @@
 -- angoli bassi BRT e CON = pagina inferiore, orizzontali in cima GAIN (sinistra, tutto lo schermo) e SYM (destra, sola simbologia). Sul vero si leggono solo il primo BRT e GAIN.
 -- 1 = aspetto normale, passo .1; tenuto premuto continua. SYM e il CON basso si fermano a 1: sotto ci sono solo segni, gia' al massimo.
 local R = {}
-R.PASSO, R.MINIMO, R.MINIMO_LUCE, R.ATTESA, R.RITMO = .1, .1, .08, .5, .15      -- MINIMO_LUCE: con tutto al minimo i segni restano visibili; secondi prima della ripetizione e fra un passo e l'altro
+R.PASSO, R.MINIMO, R.ATTESA, R.RITMO = .1, .1, .4, .1      -- secondi prima della ripetizione e fra un passo e l'altro: dal normale al minimo in poco piu' di un secondo
+R.GAMMA, R.VELO, R.MINIMO_LUCE, R.MINIMO_SEGNI = 2.2, .45, .012, .03      -- MINIMO_LUCE: con tutto al minimo i segni restano appena visibili, anche di notte
 R.MASSIMO = { GAIN = 1.3, SYM = 1, BRT_S = 1.3, CON_S = 1.3, BRT_I = 1.3, CON_I = 1 }
 R.SCHERMI = { { "L_PFD", 828, 940 }, { "L_TSD", 860, 942 }, { "R_PFD", 892, 944 }, { "R_TSD", 924, 946 } }      -- primo argomento degli angoli (alto sinistra, alto destra, basso sinistra, basso destra) e degli orizzontali
 R.ANGOLI, R.ORIZZONTALI = { "BRT_S", "CON_S", "BRT_I", "CON_I" }, { "GAIN", "SYM" }
 local function lim(x, a, b) return math.max(a, math.min(b, x)) end
 
--- z = livelli -> parametri di una pagina (S o I). LUM = opacita' di segni (S) e fondi (F), GUA = copia sommata dei fondi, VEL = velo grigio, ALZ = luce sommata su tutta la pagina, BUI = velo nero sul rilievo dal vivo
+-- DCS somma le luci in modo lineare, l'occhio no: un livello x vale x^2.2 di luce, cosi' ogni scatto si vede uguale agli altri (prima i primi scatti non si notavano e gli ultimi erano salti).
+-- z = livelli -> parametri di una pagina (S o I). LUM = opacita' di segni (S) e fondi (F), GUA = copia sommata dei fondi, VEL = velo grigio, ALZ = luce sommata su tutta la pagina, BUI = velo nero sul rilievo dal vivo, NER = velo nero sopra tutta la pagina
+-- BRT e GAIN: velo nero, quindi tutto scende insieme e niente diventa trasparente. CON sotto 1: i neri salgono e i bianchi scendono verso il grigio; sopra 1: i fondi scendono e i segni restano pieni.
 function R.calcola(z, p)
-	local b, c = z.GAIN * z["BRT_" .. p], z["CON_" .. p]; local f = b * (c < 1 and 1 - (1 - c) * .35 or c); local r = {}
-	r["LUM_" .. p .. "S"], r["LUM_" .. p .. "F"] = lim(f * z.SYM, R.MINIMO_LUCE, 1), lim(f, R.MINIMO_LUCE, 1)
-	r["GUA_" .. p], r["VEL_" .. p] = lim((f - 1) * 2, 0, 1), .30 * math.min(1, b) * math.max(0, 1 - c)
-	r["ALZ_" .. p], r["BUI_" .. p] = math.max(0, z["BRT_" .. p] - 1) * .5, 1 - r["LUM_" .. p .. "F"]; return r
+	local b, c = z.GAIN * z["BRT_" .. p], z["CON_" .. p]; local r = {}
+	local segni, fondi = math.max(R.MINIMO_SEGNI, z.SYM ^ R.GAMMA), c > 1 and (2 - c) ^ R.GAMMA or 1
+	r["LUM_" .. p .. "S"], r["LUM_" .. p .. "F"], r["BUI_" .. p] = segni, fondi, 1 - fondi
+	r["GUA_" .. p], r["ALZ_" .. p] = lim(b ^ R.GAMMA - 1, 0, 1) * fondi, math.max(0, z["BRT_" .. p] - 1) * .25
+	r["VEL_" .. p], r["NER_" .. p] = R.VELO * math.max(0, 1 - c), 1 - lim(b ^ R.GAMMA, math.min(1, R.MINIMO_LUCE / segni), 1); return r
 end
 
 function R.collega(X, D)

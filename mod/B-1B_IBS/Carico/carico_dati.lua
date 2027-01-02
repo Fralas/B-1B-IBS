@@ -23,6 +23,7 @@ return function(STV, IMP, W_MAX)
 	function D.sistema(c, i, sis) local s = c.stive[i]; if s.sis ~= sis or s.ignoto then s.sis, s.posti, s.ignoto = sis, {}, nil end end
 	function D.oggetti(sis, i) local l = {}; for _, q in ipairs(STV.OGGETTI) do if q.sis == sis then l[#l + 1] = q end end; return l end
 	function D.riempi(c, i, q) local s = c.stive[i]; if q.sis ~= s.sis then return end; s.posti = {}; for k = 1, STV.SISTEMA[q.sis].n do if STV.va(q, i, k) then s.posti[k] = q end end end
+	function D.tipi(s, k, q) local u = {}; for j, p in pairs(s.posti) do if j ~= k and p.nt then u[p.nt] = true end end; if q and q.nt then u[q.nt] = true end; return u end
 	function D.metti(c, i, k, q)                 -- q = nil svuota il posto. Rende vero se qualcosa e' cambiato, altrimenti il motivo
 		local s = c.stive[i]; if not s.sis then return false, "SELECT A LAUNCHER FIRST" end
 		if not q then local p = s.posti[k]; if not p then return false end; if STV.intero(p) then s.posti = {} else s.posti[k] = nil end; return true end
@@ -31,6 +32,7 @@ return function(STV, IMP, W_MAX)
 		if s.posti[k] == q then return false end
 		if STV.intero(q) then D.riempi(c, i, q); return true end
 		for _, p in pairs(s.posti) do if STV.intero(p) then s.posti = {}; break end end      -- il carico "solo intero" lascia il posto a quelli singoli
+		if not STV.assegna(D.tipi(s, k, q)) then return false, "MAX " .. STV.MAX_TIPI .. " WEAPON TYPES PER BAY" end      -- PROVA 19 stazioni
 		s.posti[k] = q; return true
 	end
 	function D.copia_stiva(c, da, a)             -- quello che non e' ammesso nella stiva di arrivo resta fuori; rende quanti
@@ -55,7 +57,7 @@ return function(STV, IMP, W_MAX)
 	end
 
 	-- nome dell'arma di una stazione; nil per telai vuoti e pod, che non sono armi
-	function D.nome(id) local p = STV.PER_ID[id] or STV.PER_SINGOLO[id]; if p then return p.s end; if id ~= POD.id and not STV.PER_TELAIO[id] then return "UNKNOWN STORE" end end
+	function D.nome(id) local p = STV.PER_ID[id] or STV.PER_SINGOLO[id] or STV.gruppo(id); if p then return p.s end; if id ~= POD.id and not STV.PER_TELAIO[id] then return "UNKNOWN STORE" end end
 	-- stazioni di DCS: { [numero] = CLSID }
 	function D.a_stazioni(c)
 		local t = {}
@@ -63,16 +65,21 @@ return function(STV, IMP, W_MAX)
 			if s.ignoto then t[i] = s.ignoto elseif s.sis then
 				local l, n = D.riassunto(c, i); local q = #l == 1 and l[1].q; local pieno = q and STV.pieno(q, i)
 				if pieno and pieno.n == n then t[i] = pieno.id else
-					t[i] = STV.SISTEMA[s.sis].id; for k, p in pairs(s.posti) do t[STV.stazione(i, k)] = p.id end end
+					t[i] = STV.SISTEMA[s.sis].id; local per, g = {}, STV.assegna(D.tipi(s)) or {}
+					for k = 1, 8 do local p = s.posti[k]; if p and p.nt then per[p.nt] = per[p.nt] or {}; table.insert(per[p.nt], k) end end
+					for nt, l_ in pairs(per) do if g[nt] then t[STV.reale(i, g[nt])] = STV.gruppo_id(STV.TIPI[nt], l_) end end end
 			end
 		end
 		if c.pod then t[POD.staz] = POD.id end; return t
 	end
+	function D.vecchie(t) for n, id in pairs(t) do if n > 4 and STV.PER_SINGOLO[id] then return true end end; return false end      -- missione fatta con le 88 stazioni
 	function D.da_stazioni(t, c)                 -- c: da dove prendere carburante e mira
 		local r = D.nuovo(); if c then r.carb, r.mira, r.chaff, r.flare = c.carb, c.mira, c.chaff, c.flare end; r.pod = t[POD.staz] == POD.id
 		for i in ipairs(STV.STIVE) do local s, id = r.stive[i], t[i]; local p = id and STV.PER_ID[id]
 			if p then s.sis = p.sis; for _, q in ipairs(STV.OGGETTI) do if q.s == p.s and q.sis == p.sis then D.riempi(r, i, q) end end
-			elseif id and STV.PER_TELAIO[id] then s.sis = STV.PER_TELAIO[id]; for k = 1, math.min(STV.SISTEMA[s.sis].n, STV.POSTI) do local q = STV.PER_SINGOLO[t[STV.stazione(i, k)] or ""]; if q and q.sis == s.sis and STV.va(q, i, k) then s.posti[k] = q end end
+			elseif id and STV.PER_TELAIO[id] then s.sis = STV.PER_TELAIO[id]
+				for g = 1, STV.GRUPPI do local q, l = STV.gruppo(t[STV.reale(i, g)]); if q and q.sis == s.sis then for _, k in ipairs(l) do s.posti[k] = q end end end
+				if D.vecchie(t) then for k = 1, math.min(STV.SISTEMA[s.sis].n, STV.POSTI) do local q = STV.PER_SINGOLO[t[STV.stazione(i, k)] or ""]; if q and q.sis == s.sis and STV.va(q, i, k) and not STV.intero(q) then s.posti[k] = q end end end
 			elseif id and id ~= "" then s.ignoto = id end      -- carico che non conosciamo: si lascia com'e'
 		end
 		return r
